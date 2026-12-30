@@ -22,6 +22,10 @@
 <button type="button" data-filter="no" aria-pressed="false">Sans réponse <span></span></button>
 <button type="button" data-filter="na" aria-pressed="false">Non mesurés <span></span></button>
 </div>
+<div class="views" role="group" aria-label="Affichage">
+<button type="button" data-view="" aria-pressed="true">Liste</button>
+<button type="button" data-view="carte" aria-pressed="false">Carte</button>
+</div>
 </div>
 <table class="devices">
 <thead><tr>
@@ -40,9 +44,10 @@
 {% set product = (declared|default({})).get(d['id']) %}
 {% set name = d['alias'] or told.get('friendly_name') or d['hostname'] or fing_name or ('Appareil n°' ~ d['id']) %}
 {% set lane = lane_map.get(d['id']) %}
+{% set role = (roles|default({})).get(d['id']) %}
 {% set state = 'na' if d['ping_online'] is none else 'ok' if d['ping_online'] else 'no' %}
 {% set review = d['status'] in ['unknown', 'to_confirm'] %}
-<tr data-id="{{ d['id'] }}" data-tags="{{ state }}{% if review %} review{% endif %}" data-ping="{{ {'ok': 0, 'no': 1, 'na': 2}[state] }}" data-seen="{{ loop.revindex }}" data-valid="{{ {'unknown': 0, 'to_confirm': 1, 'known': 2, 'ignored': 3}.get(d['status'], 4) }}" data-addr="{{ d['ip'] or '' }}">
+<tr data-id="{{ d['id'] }}" data-type="{{ d['device_type']|default(none) or told.get('device_type') or 'none' }}"{% if role %} data-role="{{ role }}"{% endif %} data-tags="{{ state }}{% if review %} review{% endif %}" data-ping="{{ {'ok': 0, 'no': 1, 'na': 2}[state] }}" data-seen="{{ loop.revindex }}" data-valid="{{ {'unknown': 0, 'to_confirm': 1, 'known': 2, 'ignored': 3}.get(d['status'], 4) }}" data-addr="{{ d['ip'] or '' }}">
 <td class="c-name"><div class="who">{{ icon(d['device_type']|default(none) or told.get('device_type') or 'none') }}<span class="id"><a class="device-name" href="/devices/{{ d['id'] }}">{{ name }}</a>
 <span class="sub">{% if d['hostname'] and name != d['hostname'] and not product %}{{ d['hostname'] }}, {% endif %}{% if name == 'Appareil n°' ~ d['id'] %}Nom à renseigner, {% endif %}{% if product %}{% if d['hostname'] %}<span class="vh">{{ d['hostname'] }}, </span>{% endif %}<span title="Marque et modèle annoncés par l'appareil, non vérifiés">{{ product }}</span>{% else %}<span title="Fabricant réseau (interface)">{{ d['vendor'] or 'fabricant réseau inconnu' }}</span>{% endif %}</span>
 {% if fing %}<span class="sub">Selon Fing, non vérifié : {{ [d['fing_manufacturer']|default(none), d['fing_model']|default(none)]|select|join(' ') or 'modèle non identifié' }}</span>{% endif %}</span></div></td>
@@ -57,8 +62,15 @@
 {% endfor %}
 </tbody>
 </table>
+<div class="map" data-map role="group" aria-label="Carte des appareils par type" hidden><svg class="wires" aria-hidden="true"></svg></div>
 <p class="empty" data-empty hidden></p>
-<ul class="legend" aria-label="Lecture de la bande sur 24 heures">
+<ul class="legend" data-map-legend aria-label="Lecture de la carte" hidden>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="ok" d="M0 10h26"/></svg>réponse au ping</li>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="no" d="M0 10h26"/></svg>sans réponse</li>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="na" d="M0 10h26"/></svg>non mesuré</li>
+<li>Les traits rangent les appareils par type. Ils ne montrent ni les câbles, ni les répéteurs.</li>
+</ul>
+<ul class="legend" data-lane-legend aria-label="Lecture de la bande sur 24 heures">
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 5h18v11h-18z"/></svg>réponse au ping</li>
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 10h18v6h-18z"/></svg>réponses partielles</li>
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="no" d="M0 13h18v3h-18z"/></svg>sans réponse</li>

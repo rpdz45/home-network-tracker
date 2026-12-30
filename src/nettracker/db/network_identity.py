@@ -312,6 +312,17 @@ _SUMMARY_SQL = (
 )
 
 
+_ROLES_SQL = (
+    "SELECT o.device_id, o.value FROM network_identity_observations o "
+    "JOIN devices d ON d.id = o.device_id AND d.mac = o.matched_mac "
+    "WHERE d.merged_into IS NULL AND o.source = 'local' AND o.status = 'reported' "
+    "AND o.field = 'service' AND o.value IN ('gateway', 'this-computer') "
+    "AND o.matched_ip = (SELECT s.ip FROM sightings s WHERE s.device_id = d.id "
+    "AND s.source = 'discovery' ORDER BY s.seen_at DESC, s.id DESC LIMIT 1) "
+    "ORDER BY o.retrieved_at, o.id"
+)
+
+
 def identity_summaries(
     conn: sqlite3.Connection, device_id: int | None = None
 ) -> dict[int, dict[str, str]]:
@@ -331,6 +342,15 @@ def identity_summaries(
             ranks[(owner, name)] = rank
             summaries.setdefault(owner, {})[name] = value
     return summaries
+
+
+def local_roles(conn: sqlite3.Connection) -> dict[int, str]:
+    """Tell which devices are the gateway and this computer, as read from the routing table."""
+    try:
+        rows = conn.execute(_ROLES_SQL).fetchall()
+    except sqlite3.Error:
+        raise DatabaseError("network identity lookup failed") from None
+    return dict(rows)
 
 
 def describe(summary: dict[str, str]) -> str | None:

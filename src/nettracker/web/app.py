@@ -26,6 +26,7 @@ from nettracker.db.network_identity import (
     current_observations,
     describe,
     identity_summaries,
+    local_roles,
 )
 from nettracker.discovery.autoscan import Probes
 from nettracker.discovery.network import detect_network
@@ -203,11 +204,13 @@ def create_app(
             health = collector_health(conn, now, threshold)
             strips = load_strips(conn, now, queries.DEVICE_LIMIT)
             summaries = identity_summaries(conn)
+            roles = local_roles(conn)
         label, css = _health_view(health)
         context = {
             "devices": devices,
             "strips": strips,
             "summaries": summaries,
+            "roles": roles,
             "declared": {key: describe(value) for key, value in summaries.items()},
             "health": health,
             "health_label": label,

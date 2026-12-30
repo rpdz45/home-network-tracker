@@ -29,6 +29,23 @@ La recherche porte sur le nom, l'adresse et le fabricant. Les filtres affichent
 leur nombre d'appareils et les en-têtes de colonne trient la liste. Recherche,
 filtre et tri sont conservés dans l'adresse de la page.
 
+## Carte
+
+Le bouton **Liste / Carte** affiche les mêmes appareils autour de la box, rangés
+par type. La recherche, les filtres et la fiche fonctionnent comme dans la liste,
+et le choix est conservé dans l'adresse de la page (`vue=carte`). Cliquer sur un
+type le replie. Survoler un appareil met son trait en évidence.
+
+Le style du trait donne le dernier ping : plein, réponse ; tirets rouges, sans
+réponse ; pointillés, non mesuré.
+
+La box et « ce PC » viennent de la table de routage lue pendant un scan, jamais
+d'une déclaration d'appareil. Sans scan, ou si plusieurs box ont été enregistrées,
+la racine s'appelle « Réseau local ».
+
+La carte n'est pas un plan de câblage. Sans accès au routeur, rien n'indique quel
+appareil passe par quel câble, switch ou répéteur.
+
 ## Fiche en panneau latéral
 
 À partir de 1320 px de large, un clic ouvre la fiche à côté de la liste. En
@@ -47,7 +64,7 @@ enregistré ; il n'est jamais présélectionné.
 | Touche | Action |
 |---|---|
 | `/` | Aller à la recherche |
-| Flèches haut et bas | Changer d'appareil dans la liste |
+| Flèches haut et bas | Changer d'appareil dans la liste ou la carte |
 | Flèches gauche et droite | Lire les créneaux de l'axe ou du graphique |
 | `Échap` | Fermer le panneau |
 
@@ -61,7 +78,7 @@ La CSP refuse tout code en ligne. Un gabarit ne doit donc contenir ni attribut
 `style`, ni attribut `on…`, ni balise `<style>` ou `<script>` avec du contenu.
 `tests/unit/test_web_interface.py` le vérifie.
 
-Sans JavaScript, la liste, les fiches, l'historique et les formulaires restent
+Sans JavaScript, la carte n'est pas proposée ; la liste, les fiches, l'historique et les formulaires restent
 utilisables. Les animations sont coupées si le système demande de réduire les
 mouvements.
 
@@ -72,7 +89,9 @@ licences accompagnent les fichiers.
 
 Parcours vérifié dans Chromium avec des données synthétiques, de 360 à 1920 px :
 connexion, recherche, filtres, tri, panneau, modification, session expirée, mode
-sans JavaScript et mouvements réduits. Ces parcours ne sont pas dans la CI.
+sans JavaScript et mouvements réduits. La carte a été vérifiée de 320 à 1920 px
+et s'ouvre en 0,1 s environ avec 500 appareils. Ces parcours ne sont pas dans la
+CI.
 
 - Firefox, Safari et les lecteurs d'écran n'ont pas été testés.
 - Aucun essai sur le réseau, la box ou le matériel du propriétaire.

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from nettracker.config import Settings
 from nettracker.db import Repository, connect, migrate
+from nettracker.db.network_identity import local_roles
 from nettracker.errors import DatabaseError
 from nettracker.web.app import create_app
 from nettracker.web.assets import STATIC_DIR
@@ -146,3 +147,54 @@ def test_strips_ignore_discovery_and_older_pings(tmp_path: Path) -> None:
         conn.execute("DROP TABLE sightings")
         with pytest.raises(DatabaseError):
             load_strips(conn, NOW, 500)
+
+
+def add_role(conn: sqlite3.Connection, device_id: int, role: str, source: str = "local") -> None:
+    conn.execute(
+        "INSERT INTO network_identity_observations "
+        "(device_id, matched_mac, matched_ip, field, source, endpoint, value, status, "
+        "retrieved_at, stored_at) SELECT id, mac, ?, 'service', ?, ?, ?, 'reported', ?, ? "
+        "FROM devices WHERE id = ?",
+        (
+            f"192.168.1.{device_id}",
+            source,
+            f"192.168.1.{device_id}",
+            role,
+            NOW.isoformat(),
+            NOW.isoformat(),
+            device_id,
+        ),
+    )
+
+
+def test_map_knows_the_gateway_and_this_computer_only_from_local_evidence(tmp_path: Path) -> None:
+    client = make_client(tmp_path)
+    with closing(connect(tmp_path / "interface.db")) as conn, conn:
+        repo = Repository(conn)
+        for index in (1, 2):
+            repo.add_sighting(device_id=index, ip=f"192.168.1.{index}", online=True, seen_at=NOW)
+        assert local_roles(conn) == {}
+        # A device cannot claim to be the gateway: only the routing table decides.
+        add_role(conn, 2, "gateway", source="mdns")
+        assert local_roles(conn) == {}
+        add_role(conn, 1, "gateway")
+        add_role(conn, 2, "this-computer")
+        assert local_roles(conn) == {1: "gateway", 2: "this-computer"}
+    text = client.get("/").text
+    assert re.search(r'<tr data-id="1" data-type="none" data-role="gateway"', text)
+    assert re.search(r'<tr data-id="2" data-type="none" data-role="this-computer"', text)
+    assert "Ils ne montrent ni les câbles, ni les répéteurs." in text
+    with closing(connect(tmp_path / "interface.db")) as conn, conn:
+        # The role belongs to an address: it does not follow a device that moved.
+        later = NOW + timedelta(minutes=1)
+        Repository(conn).add_sighting(device_id=1, ip="192.168.1.9", online=True, seen_at=later)
+        assert local_roles(conn) == {2: "this-computer"}
+        conn.execute("DROP TABLE network_identity_observations")
+        with pytest.raises(DatabaseError):
+            local_roles(conn)
+
+
+def test_list_stays_the_default_and_the_map_starts_hidden(tmp_path: Path) -> None:
+    text = make_client(tmp_path).get("/?vue=carte").text
+    assert '<table class="devices">' in text
+    assert re.search(r"<div class=\"map\" data-map [^>]*hidden>", text)

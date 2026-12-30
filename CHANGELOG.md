@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- Vue **Carte** sur la page Appareils : la box, les types et leurs appareils, avec les mêmes filtres et fiches que la liste. Les traits rangent les appareils, ils ne montrent pas le câblage.
 - Application locale sans écran de connexion : sur `127.0.0.1`, pages, scan et modifications sont accessibles directement, même si `NETTRACKER_API_TOKEN` est défini. Le jeton reste exigé hors loopback ou avec `api.require_login = true` (proxy). Les noms d'hôte non locaux sont refusés.
 - Scan sans accès à la box : détection automatique du réseau privé, recherche des appareils même s'ils ignorent les pings, puis lecture des noms, marques, modèles et services annoncés (mDNS, UPnP, WS-Discovery, NetBIOS, DNS de la box). Page **Réseau** du dashboard et commande `nettracker discover`. Aucune plage à configurer ni confirmation : `allowed_subnets` devient facultatif et le suivi par ping utilise aussi le réseau détecté. Migrations V5 et V6 : sauvegarder la base puis lancer `nettracker init-db`. Voir [NETWORK_SCAN.md](docs/NETWORK_SCAN.md).
 - Interface du dashboard refaite : liste avec bandes de réponse sur 24 h, recherche, filtres, tri, fiche en panneau latéral modifiable, graphique lisible au survol et au clavier, événements groupés par jour. Script, styles et polices servis localement, CSP sans code en ligne, pages utilisables sans JavaScript. Voir [DASHBOARD_INTERFACE.md](docs/DASHBOARD_INTERFACE.md).
