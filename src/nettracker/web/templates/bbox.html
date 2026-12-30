@@ -1,45 +1,57 @@
 {% extends "base.html" %}
+{% from "presentation.html" import counted %}
+{% set section = 'routers' %}
 {% block title %}Bbox · Home Network Tracker{% endblock %}
 {% block content %}
-<p><a href="/routers">Retour aux routeurs</a></p>
-<h1>Bbox — connexion et inventaire</h1>
-<p>Lecture seule. Blocage et déblocage non implémentés ; compatibilité matérielle non certifiée.</p>
-{% if not enabled %}<p class="badge warn">Lecture désactivée par défaut</p>{% endif %}
-{% if invalid_address %}<p role="alert">Adresse Bbox invalide ou hors du périmètre autorisé.</p>{% endif %}
-{% if address %}<p>Cible : <code>{{ address }}</code></p>{% else %}<p>Adresse cible absente ou invalide.</p>{% endif %}
-{% if not has_token %}<p>Configurer un jeton du dashboard.</p>{% endif %}
-{% if not has_model %}<p>Modèle API exact attendu absent ou invalide côté serveur.</p>{% endif %}
-{% if allow_http %}<p role="alert" class="badge warn">HTTP autorisé : mot de passe, cookie et échanges non chiffrés.</p>{% endif %}
-{% if can_read %}
-<h2>Lire avec mon mot de passe</h2>
-<p>Le lecteur Bbox utilise un mot de passe seul, sans nom d'utilisateur.</p>
-<form method="post" action="/routers/bbox/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<input type="hidden" name="username" value="">
-<p><label>Mot de passe administrateur Bbox <input type="password" name="password" required maxlength="256" autocomplete="off"></label></p>
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise l'envoi du mot de passe à cette cible, la lecture du modèle et des appareils, puis une tentative de déconnexion.</label></p>
-<button type="submit">Se connecter et lire les appareils Bbox</button>
-</form>
-<p>Mot de passe saisi non enregistré ni réaffiché ; à ressaisir à chaque lecture. Modèle vérifié après connexion, pas avant. Attendre 15 minutes entre tentatives, même en cas d'échec.</p>
-{% if has_password %}
-<details><summary>Utiliser l'accès configuré sur le serveur</summary>
-<form method="post" action="/routers/bbox/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise la connexion et la lecture avec le mot de passe configuré.</label></p>
-<button type="submit">Lire avec l'accès configuré</button>
-</form>
-</details>
-{% endif %}
-{% endif %}
-{% if error %}<p role="alert">Lecture Bbox impossible. Vérifiez localement cible, identifiants, modèle attendu et TLS. Ne répétez pas immédiatement. La fermeture d'une session éventuelle n'est pas garantie.</p>{% endif %}
+<p class="crumb"><a href="/routers">Routeurs</a></p>
+<div class="head"><h1>Bbox</h1></div>
+<p class="lede">Lecture seule. Blocage et déblocage non implémentés ; compatibilité matérielle non certifiée.</p>
+{% if error %}<p role="alert" class="notice bad">Lecture Bbox impossible. Vérifiez localement cible, identifiants, modèle attendu et TLS. Ne répétez pas immédiatement. La fermeture d'une session éventuelle n'est pas garantie.</p>{% endif %}
+{% if invalid_address %}<p role="alert" class="notice bad">Adresse Bbox invalide ou hors du périmètre autorisé.</p>{% endif %}
+{% if allow_http %}<p role="alert" class="notice warn">HTTP autorisé : mot de passe, cookie et échanges non chiffrés.</p>{% endif %}
 {% if loaded %}
-<p>Modèle de la box : {{ model }}. Firmware : {{ firmware }}. {{ rows|length }} appareil(s).</p>
-{% if session_closed %}<p>Demande de déconnexion acceptée ; révocation non vérifiée indépendamment.</p>{% else %}<p role="alert">Déconnexion non confirmée : la session peut subsister jusqu'à expiration.</p>{% endif %}
-<div class="panel table-scroll"><table>
+<section class="sec" aria-labelledby="inventory-title">
+<div class="sec-h"><h2 id="inventory-title">Inventaire Bbox</h2><p>Modèle de la box : {{ model }}. Firmware : {{ firmware }}. {{ counted(rows|length, 'appareil') }}.</p></div>
+<div class="sec-b">
+{% if session_closed %}<p>Demande de déconnexion acceptée ; révocation non vérifiée indépendamment.</p>{% else %}<p role="alert" class="notice warn">Déconnexion non confirmée : la session peut subsister jusqu'à expiration.</p>{% endif %}
+<div class="scroll" role="region" aria-label="Inventaire Bbox" tabindex="0"><table>
 <caption>Appareils communiqués par la Bbox, sans garantie de modèle exact ni preuve de coupure Internet</caption>
 <thead><tr><th scope="col">Nom réseau</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">Présence</th></tr></thead>
 <tbody>{% for row in rows %}<tr><td>{{ row.name }}</td><td><code>{{ row.ip }}</code></td><td><code>{{ row.mac }}</code></td><td>{{ row.state }}</td></tr>{% else %}<tr><td colspan="4">Aucun appareil retourné.</td></tr>{% endfor %}</tbody>
-</table></div>
+</table></div></div>
+</section>
 {% endif %}
-<p class="note">Champs inconnus : « Non renseigné ». Aucun appel à l'ouverture, rafraîchissement automatique, stockage SQLite ou changement des règles d'accès.</p>
+<section class="sec" aria-labelledby="config-title">
+<div class="sec-h"><h2 id="config-title">Configuration du serveur</h2><p>Champs inconnus : « Non renseigné ». Aucun appel à l'ouverture, rafraîchissement automatique, stockage SQLite ou changement des règles d'accès.</p></div>
+<div class="sec-b"><dl class="kv">
+<dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture désactivée par défaut{% endif %}</dd>
+<dt>Cible</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Adresse cible absente ou invalide.{% endif %}</dd>
+{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton du dashboard.</dd>{% endif %}
+{% if not has_model %}<dt>Modèle attendu</dt><dd>Modèle API exact attendu absent ou invalide côté serveur.</dd>{% endif %}
+</dl></div>
+</section>
+{% if can_read %}
+<section class="sec" aria-labelledby="read-title">
+<div class="sec-h"><h2 id="read-title">Lire avec votre mot de passe</h2><p>Mot de passe saisi non enregistré ni réaffiché ; à ressaisir à chaque lecture.</p></div>
+<div class="sec-b">
+<form class="form" method="post" action="/routers/bbox/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="username" value="">
+<label class="field"><span>Mot de passe administrateur Bbox</span><input type="password" name="password" required maxlength="256" autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise l'envoi du mot de passe à cette cible, la lecture du modèle et des appareils, puis une tentative de déconnexion.</span></label>
+<div class="acts"><button class="main" type="submit">Se connecter et lire les appareils Bbox</button></div>
+</form>
+<p class="note">Le lecteur Bbox utilise un mot de passe seul, sans nom d'utilisateur. Modèle vérifié après connexion, pas avant. Attendre 15 minutes entre tentatives, même en cas d'échec.</p>
+{% if has_password %}
+<details><summary>Utiliser l'accès configuré sur le serveur</summary>
+<form class="form" method="post" action="/routers/bbox/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise la connexion et la lecture avec le mot de passe configuré.</span></label>
+<div class="acts"><button type="submit">Lire avec l'accès configuré</button></div>
+</form>
+</details>
+{% endif %}
+</div>
+</section>
+{% endif %}
 {% endblock %}

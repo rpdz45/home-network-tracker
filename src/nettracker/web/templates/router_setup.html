@@ -1,54 +1,72 @@
 {% extends "base.html" %}
-{% block title %}Configurer ma box · Home Network Tracker{% endblock %}
+{% from "presentation.html" import counted %}
+{% set section = 'routers' %}
+{% block title %}Lire votre box · Home Network Tracker{% endblock %}
 {% block content %}
-<p><a href="/routers">Retour aux routeurs</a></p>
-<h1>Configurer et lire ma box</h1>
-<p>Choisissez votre Livebox 5 ou votre Bbox et renseignez son adresse ici, sans variable à saisir dans le terminal.</p>
-<p>Lecture de l'inventaire uniquement : aucune commande de blocage. Compatibilité matérielle non certifiée.</p>
-<p>Les paramètres ne sont pas conservés entre les lectures ou les redémarrages. Le mot de passe n'est pas enregistré et doit être ressaisi.</p>
-<p>Sous-réseaux autorisés par le serveur : {{ subnets|join(', ') }}. Ce formulaire ne les élargit pas.</p>
-<form method="post" action="/routers/setup/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label>Type de box <select name="kind">
-<option value="livebox5" {% if kind == 'livebox5' %}selected{% endif %}>Livebox 5</option>
-<option value="bbox" {% if kind == 'bbox' %}selected{% endif %}>Bbox</option>
-</select></label></p>
-<p><label>Adresse d'administration, avec http:// ou https://
-<input name="address" type="url" value="{{ address }}" maxlength="256" required autocomplete="off"></label></p>
-<p class="note">Utilisez l'adresse IPv4 de votre box, sans chemin ni identifiants dans l'URL. Aucun nom de domaine n'est accepté.</p>
-<p><label>Modèle exact attendu (Bbox uniquement)
-<input name="model" value="{{ model }}" maxlength="128" autocomplete="off"></label></p>
-<p class="note">La Bbox vérifie le modèle après connexion, pas avant l'envoi du mot de passe. Vérifiez vous-même la cible. Pour Livebox, le compte utilisé est admin.</p>
-<p><label>Transport <select name="allow_http">
-<option value="no" {% if not allow_http %}selected{% endif %}>HTTPS uniquement (recommandé)</option>
-<option value="yes" {% if allow_http %}selected{% endif %}>J'accepte HTTP local non chiffré si mon URL utilise HTTP</option>
-</select></label></p>
-<p class="note">En HTTP, le mot de passe et les échanges vers la box ne sont pas chiffrés. En HTTPS, la vérification du certificat reste active ; aucun contournement TLS n'est ajouté.</p>
-<p><label>Mot de passe administrateur de la box
-<input name="password" type="password" required maxlength="256" autocomplete="off"></label></p>
-<p><label><input name="confirm" type="checkbox" value="yes" required> J'autorise cette connexion administrateur et cette lecture sur ma box, à l'adresse indiquée.</label></p>
-<button type="submit">Se connecter et lire les appareils</button>
-</form>
-<p class="note">Une seule tentative, sans relance automatique. Délai entre lectures : 60 secondes pour Livebox, 15 minutes pour Bbox, y compris après échec. Une session Livebox peut subsister jusqu'à expiration.</p>
-{% if error %}<p role="alert">Lecture impossible : vérifiez l'adresse, le mot de passe, le modèle et la confiance du certificat. Aucun accès réussi n'est confirmé. Le mot de passe doit être ressaisi.</p>{% endif %}
+<p class="crumb"><a href="/routers">Routeurs</a></p>
+<div class="head"><h1>Configurer et lire votre box</h1></div>
+<p class="lede">Lecture de l'inventaire uniquement : aucune commande de blocage. Compatibilité matérielle non certifiée.</p>
+{% if error %}<p role="alert" class="notice bad">Lecture impossible : vérifiez l'adresse, le mot de passe, le modèle et la confiance du certificat. Aucun accès réussi n'est confirmé. Le mot de passe doit être ressaisi.</p>{% endif %}
 {% if loaded %}
-<h2>Inventaire communiqué par la box</h2>
-<div class="panel table-scroll"><table>
-<thead><tr><th>Nom communiqué</th><th>IP</th><th>MAC</th><th>État communiqué</th></tr></thead>
-<tbody>{% for row in rows %}<tr><td>{{ row.name }}</td><td>{{ row.ip }}</td><td>{{ row.mac }}</td><td>{{ row.state }}</td></tr>{% else %}<tr><td colspan="4">Aucun appareil communiqué.</td></tr>{% endfor %}</tbody>
-</table></div>
-<h2>Prévisualisation des noms associés</h2>
+<section class="sec" aria-labelledby="inventory-title">
+<div class="sec-h"><h2 id="inventory-title">Inventaire communiqué par la box</h2><p>{{ counted(rows|length, 'appareil') }}.</p></div>
+<div class="sec-b"><div class="scroll" role="region" aria-label="Inventaire de la box" tabindex="0"><table>
+<thead><tr><th scope="col">Nom communiqué</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">État communiqué</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ row.name }}</td><td><code>{{ row.ip }}</code></td><td><code>{{ row.mac }}</code></td><td>{{ row.state }}</td></tr>{% else %}<tr><td colspan="4">Aucun appareil communiqué.</td></tr>{% endfor %}</tbody>
+</table></div></div>
+</section>
+<section class="sec" aria-labelledby="names-title">
+<div class="sec-h"><h2 id="names-title">Prévisualisation des noms associés</h2><p>Aucun nom n'est enregistré et aucun alias n'est remplacé.</p></div>
+<div class="sec-b">
 {% if preview_unavailable %}
 <p role="status">Rapprochement indisponible : base absente ou illisible, ou inventaire incomplet ou invalide. Aucun nom n'a été enregistré.</p>
 {% else %}
-<div class="panel table-scroll"><table>
-<thead><tr><th>Appareil enregistré</th><th>Nom proposé</th><th>IP et MAC associées</th><th>Source</th><th>Date de lecture</th></tr></thead>
+<div class="scroll" role="region" aria-label="Noms associés" tabindex="0"><table>
+<thead><tr><th scope="col">Appareil enregistré</th><th scope="col">Nom proposé</th><th scope="col">IP et MAC associées</th><th scope="col">Source</th><th scope="col">Date de lecture</th></tr></thead>
 <tbody>{% for candidate in candidates %}
-<tr><td><a href="/devices/{{ candidate.device_id }}">Appareil {{ candidate.device_id }}</a></td><td>{{ candidate.name }}</td><td>{{ candidate.matched_ip }} · {{ candidate.matched_mac }}</td><td>{{ 'Livebox 5' if candidate.source == 'livebox5' else 'Bbox' }}</td><td>{{ candidate.retrieved_at.isoformat() }}</td></tr>
+<tr><td><a href="/devices/{{ candidate.device_id }}">Appareil {{ candidate.device_id }}</a></td><td>{{ candidate.name }}</td><td><code>{{ candidate.matched_ip }} · {{ candidate.matched_mac }}</code></td><td>{{ 'Livebox 5' if candidate.source == 'livebox5' else 'Bbox' }}</td><td><code>{{ candidate.retrieved_at.isoformat() }}</code></td></tr>
 {% else %}<tr><td colspan="5">Aucun nom éligible avec une correspondance MAC/IP unique dans l'inventaire enregistré.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% endif %}
-<p>Prévisualisation uniquement : aucun nom enregistré dans « Mes appareils » et aucun alias remplacé. Les appareils ignorés ou fusionnés et les associations ambiguës sont exclus. Une correspondance avec la dernière IP de découverte enregistrée ne prouve pas l'identité physique ni la présence actuelle.</p>
+<p class="note">Prévisualisation uniquement : aucun nom enregistré dans « Mes appareils » et aucun alias remplacé. Les appareils ignorés ou fusionnés et les associations ambiguës sont exclus. Une correspondance avec la dernière IP de découverte enregistrée ne prouve pas l'identité physique ni la présence actuelle.</p>
+</div>
+</section>
 {% endif %}
+<form class="form" method="post" action="/routers/setup/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<section class="sec" aria-labelledby="target-title">
+<div class="sec-h"><h2 id="target-title">Box ciblée</h2><p>Sous-réseaux autorisés par le serveur : {{ subnets|join(', ') }}. Ce formulaire ne les élargit pas.</p></div>
+<div class="sec-b">
+<label class="field"><span>Type de box</span><select name="kind" data-kind>
+<option value="livebox5" {% if kind == 'livebox5' %}selected{% endif %}>Livebox 5</option>
+<option value="bbox" {% if kind == 'bbox' %}selected{% endif %}>Bbox</option>
+</select></label>
+<label class="field"><span>Adresse d'administration, avec http:// ou https://</span>
+<input name="address" type="url" value="{{ address }}" maxlength="256" required autocomplete="off" aria-describedby="address-help"></label>
+<p class="note" id="address-help">Utilisez l'adresse IPv4 de votre box, sans chemin ni identifiants dans l'URL. Aucun nom de domaine n'est accepté.</p>
+<div data-only="bbox">
+<label class="field"><span>Modèle exact attendu (Bbox uniquement)</span>
+<input name="model" value="{{ model }}" maxlength="128" autocomplete="off" aria-describedby="model-help"></label>
+<p class="note" id="model-help">La Bbox vérifie le modèle après connexion, pas avant l'envoi du mot de passe. Vérifiez vous-même la cible.</p>
+</div>
+<label class="field"><span>Transport</span><select name="allow_http" aria-describedby="http-help">
+<option value="no" {% if not allow_http %}selected{% endif %}>HTTPS uniquement (recommandé)</option>
+<option value="yes" {% if allow_http %}selected{% endif %}>J'accepte HTTP local non chiffré si mon URL utilise HTTP</option>
+</select></label>
+<p class="note" id="http-help">En HTTP, le mot de passe et les échanges vers la box ne sont pas chiffrés. En HTTPS, la vérification du certificat reste active ; aucun contournement TLS n'est ajouté.</p>
+</div>
+</section>
+<section class="sec" aria-labelledby="access-title">
+<div class="sec-h"><h2 id="access-title">Accès administrateur</h2><p>Les paramètres ne sont pas conservés entre les lectures ou les redémarrages. Le mot de passe n'est pas enregistré et doit être ressaisi.</p></div>
+<div class="sec-b">
+<label class="field"><span>Mot de passe administrateur de la box</span>
+<input name="password" type="password" required maxlength="256" autocomplete="off" aria-describedby="account-help"></label>
+<p class="note" id="account-help">Pour Livebox, le compte utilisé est admin.</p>
+<label class="check"><input name="confirm" type="checkbox" value="yes" required><span>J'autorise cette connexion administrateur et cette lecture sur ma box, à l'adresse indiquée.</span></label>
+<div class="acts"><button class="main" type="submit">Se connecter et lire les appareils</button></div>
+<p class="note">Une seule tentative, sans relance automatique. Délai entre lectures : 60 secondes pour Livebox, 15 minutes pour Bbox, y compris après échec. Une session Livebox peut subsister jusqu'à expiration.</p>
 <p class="note">Aucune connexion à l'ouverture de cette page, aucune actualisation automatique et aucune écriture dans SQLite.</p>
+</div>
+</section>
+</form>
 {% endblock %}

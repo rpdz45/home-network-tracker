@@ -96,9 +96,9 @@ def snapshot(path: Path) -> str:
 def test_default_window_is_24h_and_ignores_discovery_limit(client: TestClient) -> None:
     response = client.get("/devices/1")
     assert response.status_code == 200
-    assert 'value="24h" selected' in response.text
-    assert "20 réponse(s) sur 30 mesure(s)" in response.text
-    assert "66.7 %" in response.text
+    assert 'window=24h" data-window aria-current="true"' in response.text
+    assert "20 réponses sur 30 mesures" in response.text
+    assert "66,7 %" in response.text
     assert response.text.count('class="history-slot"') == 96
     assert "999.0" not in response.text
 
@@ -106,9 +106,9 @@ def test_default_window_is_24h_and_ignores_discovery_limit(client: TestClient) -
 def test_seven_days_includes_older_ping(client: TestClient) -> None:
     response = client.get("/devices/1", params={"window": "7d"})
     assert response.status_code == 200
-    assert 'value="7d" selected' in response.text
-    assert "21 réponse(s) sur 31 mesure(s)" in response.text
-    assert "67.7 %" in response.text
+    assert 'window=7d" data-window aria-current="true"' in response.text
+    assert "21 réponses sur 31 mesures" in response.text
+    assert "67,7 %" in response.text
     assert "105 minutes" in response.text
 
 
@@ -124,7 +124,7 @@ def test_unknown_device_returns_404_for_valid_window(client: TestClient) -> None
 def test_other_device_has_its_own_ratio_not_temporal_uptime(client: TestClient) -> None:
     response = client.get("/devices/2", params={"window": "24h"})
     assert response.status_code == 200
-    assert "1 réponse(s) sur 1 mesure(s)" in response.text
+    assert "1 réponse sur 1 mesure" in response.text
     assert "pas un uptime temporel" in response.text
 
 
@@ -156,7 +156,7 @@ def test_empty_device_has_unknown_history(client: TestClient) -> None:
     response = client.get("/devices/3", params={"window": "7d"})
     assert response.status_code == 200
     assert "Aucune mesure ICMP dans cette fenêtre. Disponibilité inconnue." in response.text
-    assert "réponse(s) sur" not in response.text
+    assert "réponses sur" not in response.text
     assert response.text.count('class="history-slot"') == 96
 
 

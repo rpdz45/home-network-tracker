@@ -1,43 +1,53 @@
 {% extends "base.html" %}
+{% from "presentation.html" import counted %}
+{% set section = 'routers' %}
 {% block title %}Livebox 5 · Home Network Tracker{% endblock %}
 {% block content %}
-<p><a href="/routers">Retour aux routeurs</a></p>
-<h1>Livebox 5 — connexion et inventaire</h1>
-<p class="lede">Consulter les appareils avec votre accès administrateur Livebox.</p>
-<p>Lecture seule : blocage et déblocage indisponibles. Compatibilité non vérifiée sur votre box.</p>
-{% if not enabled %}<p class="badge warn">Lecture désactivée côté serveur.</p>{% endif %}
-{% if invalid_address %}<p role="alert">Adresse invalide ou hors du périmètre autorisé.</p>{% endif %}
-{% if address %}<p>Box ciblée : <code>{{ address }}</code></p>{% else %}<p>Configurer l'adresse de la Livebox côté serveur.</p>{% endif %}
-{% if not has_token %}<p>Un jeton de connexion au dashboard est obligatoire.</p>{% endif %}
-{% if allow_http %}<p role="alert" class="badge warn">Attention : HTTP autorisé vers la box. Le mot de passe et les échanges sur ce lien ne sont pas chiffrés.</p>{% endif %}
-{% if can_read %}
-<h2>Lire avec mon mot de passe</h2>
-<form method="post" action="/routers/livebox/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label>Identifiant <input name="username" value="admin" readonly autocomplete="username"></label></p>
-<p><label>Mot de passe de la Livebox <input type="password" name="password" required maxlength="256" autocomplete="off"></label></p>
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise la connexion administrateur et la lecture des appareils de cette box.</label></p>
-<button type="submit">Se connecter et lire les appareils</button>
-</form>
-<p class="note">Le mot de passe saisi n'est ni enregistré par ce formulaire ni réaffiché. Il doit être ressaisi à chaque lecture. La session créée sur la box peut subsister jusqu'à expiration. Attendre 60 secondes entre tentatives.</p>
-{% if has_password %}
-<details><summary>Utiliser le mot de passe déjà configuré sur le serveur</summary>
-<form method="post" action="/routers/livebox/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise une connexion et une lecture avec l'accès configuré.</label></p>
-<button type="submit">Lire avec l'accès configuré</button>
-</form></details>
-{% endif %}
-{% endif %}
-{% if error %}<p role="alert" class="badge bad">Lecture impossible. Vérifiez la cible, le mot de passe et la confiance TLS. Aucune connexion réussie n'est confirmée.</p>{% endif %}
+<p class="crumb"><a href="/routers">Routeurs</a></p>
+<div class="head"><h1>Livebox 5</h1></div>
+<p class="lede">Lecture seule : blocage et déblocage indisponibles. Compatibilité non vérifiée sur votre box.</p>
+{% if error %}<p role="alert" class="notice bad">Lecture impossible. Vérifiez la cible, le mot de passe et la confiance TLS. Aucune connexion réussie n'est confirmée.</p>{% endif %}
+{% if invalid_address %}<p role="alert" class="notice bad">Adresse invalide ou hors du périmètre autorisé.</p>{% endif %}
+{% if allow_http %}<p role="alert" class="notice warn">Attention : HTTP autorisé vers la box. Le mot de passe et les échanges sur ce lien ne sont pas chiffrés.</p>{% endif %}
 {% if loaded %}
-<p>{{ rows|length }} appareil(s) communiqués par la box. Firmware : {{ firmware }}.</p>
-<div class="panel table-scroll"><table>
-<caption>Inventaire Livebox : les modèles exacts ne sont pas garantis</caption>
+<section class="sec" aria-labelledby="inventory-title">
+<div class="sec-h"><h2 id="inventory-title">Inventaire Livebox</h2><p>{{ counted(rows|length, 'appareil') }} {{ 'communiqués' if rows|length > 1 else 'communiqué' }} par la box. Firmware : {{ firmware }}. Les modèles exacts ne sont pas garantis.</p></div>
+<div class="sec-b"><div class="scroll" role="region" aria-label="Inventaire Livebox" tabindex="0"><table>
 <thead><tr><th scope="col">Nom réseau</th><th scope="col">IP</th><th scope="col">MAC</th><th scope="col">État communiqué</th></tr></thead>
 <tbody>{% for row in rows %}<tr><td>{{ row.name }}</td><td><code>{{ row.ip }}</code></td><td><code>{{ row.mac }}</code></td><td>{{ row.state }}</td></tr>{% else %}<tr><td colspan="4">Aucun appareil retourné.</td></tr>{% endfor %}</tbody>
 </table></div>
-<p>Les données manquantes restent « Non renseigné ». Aucun alias n'est remplacé et aucun résultat n'est stocké dans SQLite.</p>
+<p class="note">Les données manquantes restent « Non renseigné ». Aucun alias n'est remplacé et aucun résultat n'est stocké dans SQLite.</p></div>
+</section>
 {% endif %}
-<p class="note">Aucun accès à la box à l'ouverture de la page, aucun rafraîchissement automatique.</p>
+<section class="sec" aria-labelledby="config-title">
+<div class="sec-h"><h2 id="config-title">Configuration du serveur</h2><p>Aucun accès à la box à l'ouverture de la page, aucun rafraîchissement automatique.</p></div>
+<div class="sec-b"><dl class="kv">
+<dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture désactivée côté serveur.{% endif %}</dd>
+<dt>Box ciblée</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Configurer l'adresse de la Livebox côté serveur.{% endif %}</dd>
+{% if not has_token %}<dt>Connexion</dt><dd>Un jeton de connexion au dashboard est obligatoire.</dd>{% endif %}
+</dl></div>
+</section>
+{% if can_read %}
+<section class="sec" aria-labelledby="read-title">
+<div class="sec-h"><h2 id="read-title">Lire avec votre mot de passe</h2><p>Le mot de passe saisi n'est ni enregistré par ce formulaire ni réaffiché. Il doit être ressaisi à chaque lecture.</p></div>
+<div class="sec-b">
+<form class="form" method="post" action="/routers/livebox/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="field"><span>Identifiant</span><input name="username" value="admin" readonly autocomplete="username"></label>
+<label class="field"><span>Mot de passe de la Livebox</span><input type="password" name="password" required maxlength="256" autocomplete="off"></label>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise la connexion administrateur et la lecture des appareils de cette box.</span></label>
+<div class="acts"><button class="main" type="submit">Se connecter et lire les appareils</button></div>
+</form>
+<p class="note">La session créée sur la box peut subsister jusqu'à expiration. Attendre 60 secondes entre tentatives.</p>
+{% if has_password %}
+<details><summary>Utiliser le mot de passe déjà configuré sur le serveur</summary>
+<form class="form" method="post" action="/routers/livebox/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise une connexion et une lecture avec l'accès configuré.</span></label>
+<div class="acts"><button type="submit">Lire avec l'accès configuré</button></div>
+</form></details>
+{% endif %}
+</div>
+</section>
+{% endif %}
 {% endblock %}

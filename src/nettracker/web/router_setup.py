@@ -81,7 +81,7 @@ def install_router_setup(
                 "subnets": [str(network) for network in settings.allowed_subnets],
             },
             status_code=status,
-            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
         )
 
     @protected.get(PREFIX)

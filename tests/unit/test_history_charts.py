@@ -119,7 +119,7 @@ class TimeSeriesTests(unittest.TestCase):
         self.assertEqual(bucket.status, "reply")
         self.assertEqual(bucket.mean_ms, 0.0)
         self.assertEqual(series.scale_ms, 1.0)
-        self.assertIn("height: 0.0%;", self.render())
+        self.assertIn('height="1.5"', self.render())
 
     def test_seven_days_includes_older_samples(self) -> None:
         self.add(NOW - timedelta(days=3))
@@ -151,7 +151,8 @@ class TimeSeriesTests(unittest.TestCase):
     def test_render_has_96_slots_and_period_selection(self) -> None:
         text = self.render("7d")
         self.assertEqual(text.count('class="history-slot"'), 96)
-        self.assertIn('value="7d" selected', text)
+        self.assertIn('window=7d" data-window aria-current="true"', text)
+        self.assertNotIn('window=24h" data-window aria-current', text)
         self.assertIn("sans mesure", text)
         self.assertIn("pas un uptime temporel", text)
 
@@ -232,7 +233,7 @@ class TimeSeriesTests(unittest.TestCase):
         self.assertIn('name="csrf" value="fixture-csrf"', text)
         self.assertIn('action="/devices/1/edit"', text)
         self.assertIn('name="mark_known" value="yes"', text)
-        self.assertIn("Configure un jeton API", self.render_device())
+        self.assertIn("Configurez un jeton API", self.render_device())
 
     def test_events_display_local_dates_and_keep_diagnostic_codes(self) -> None:
         text = self.env.get_template("events.html").render(
@@ -249,11 +250,12 @@ class TimeSeriesTests(unittest.TestCase):
                 }
             ]
         )
-        self.assertIn(">19:00 · 25/10/2026</time>", text)
+        self.assertIn(">19:00</time>", text)
+        self.assertIn(">25/10/2026</th>", text)
         self.assertIn("Appareil n°1", text)
         self.assertIn("new_device", text)
         self.assertIn("dry_run", text)
-        self.assertIn("Simulation — aucun envoi", text)
+        self.assertIn("Simulation, aucun envoi", text)
         self.assertIn("&lt;b&gt;fixture&lt;/b&gt;", text)
 
     def test_history_displays_paris_across_dst_and_keeps_source_instants(self) -> None:

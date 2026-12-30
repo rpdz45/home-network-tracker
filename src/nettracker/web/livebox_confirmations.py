@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from nettracker.routers.control import AccessControlError, RouterKind
 from nettracker.routers.control_guards import ControlGuards
+from nettracker.web.assets import SECURITY_HEADERS
 from nettracker.web.browser_auth import COOKIE_NAME, _form, _matches
 from nettracker.web.livebox_execution import confirm_livebox_result
 from nettracker.web.session_control import SessionBoundControl
@@ -19,15 +20,7 @@ from nettracker.web.sessions import SessionStore
 
 Result = TypeVar("Result")
 PREFIX = "/routers/livebox/control"
-HEADERS = {
-    "Cache-Control": "no-store",
-    "Referrer-Policy": "no-referrer",
-    "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
-        "base-uri 'none'; frame-ancestors 'none'"
-    ),
-    "X-Content-Type-Options": "nosniff",
-}
+HEADERS = SECURITY_HEADERS
 
 
 def install_livebox_confirmation_routes(

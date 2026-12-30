@@ -101,7 +101,7 @@ def install_bbox_dashboard(
                 "error": error,
             },
             status_code=status_code,
-            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
         )
 
     @protected.get("/routers/bbox", response_class=HTMLResponse)

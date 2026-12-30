@@ -19,7 +19,7 @@ def render(extra: dict[str, object]) -> str:
                         "base.html": "{% block content %}{% endblock %}",
                         "device_information.html": (
                             "{% macro collection_summary(health) %}{% endmacro %}"
-                            "{% macro mac_note(value) %}{% endmacro %}"
+                            "{% macro collection_notes(health) %}{% endmacro %}"
                             "{% macro information_guide() %}{% endmacro %}"
                         ),
                     }
@@ -53,18 +53,17 @@ def test_missing_fing_fields_render_under_strict_undefined() -> None:
     text = render({})
     assert "Appareil n°50" in text
     assert "Nom à renseigner" in text
-    assert "Aucune identification enregistrée" in text
+    assert "Selon Fing, non vérifié" not in text
 
 
 @pytest.mark.parametrize("value", [None, ""])
 def test_empty_fing_source_is_optional(value: str | None) -> None:
-    assert "Aucune identification enregistrée" in render({"fing_source": value})
+    assert "Selon Fing, non vérifié" not in render({"fing_source": value})
 
 
 def test_partial_report_keeps_unknown_values() -> None:
     text = render({"fing_source": "fing_local_api"})
-    assert text.count("Non identifié") == 3
-    assert "Récupération API : Non renseigné" in text
+    assert "Selon Fing, non vérifié : modèle non identifié" in text
 
 
 @pytest.mark.parametrize(
@@ -84,9 +83,8 @@ def test_reported_fields_remain_escaped() -> None:
             "fing_name": payload,
             "fing_manufacturer": payload,
             "fing_model": payload,
-            "fing_retrieved_at": "2026-10-28T14:07:00Z",
         }
     )
     assert payload not in text
-    assert text.count("&lt;script&gt;fixture()&lt;/script&gt;") == 4
+    assert text.count("&lt;script&gt;fixture()&lt;/script&gt;") == 3
     assert "15:07 · 28/10/2026" in text

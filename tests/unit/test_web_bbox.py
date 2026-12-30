@@ -169,7 +169,7 @@ def test_reader_parameters_escaping_and_cooldown(
         assert "Actif selon la box" in response.text
         assert "Déconnexion non confirmée" in response.text
         assert response.headers["Cache-Control"] == "no-store"
-        assert response.headers["Referrer-Policy"] == "no-referrer"
+        assert response.headers["Referrer-Policy"] == "same-origin"
         assert calls[0][0][0] == ADDRESS
         assert calls[0][0][1] == [IPv4Network("192.168.1.0/24")]
         assert calls[0][0][3] == MODEL

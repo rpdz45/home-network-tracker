@@ -96,7 +96,7 @@ def install_livebox_dashboard(
                 "error": error,
             },
             status_code=status_code,
-            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
         )
 
     @protected.get("/routers/livebox", response_class=HTMLResponse)

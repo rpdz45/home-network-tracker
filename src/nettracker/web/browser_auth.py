@@ -3,11 +3,12 @@
 import hmac
 import secrets
 from collections.abc import Callable
-from html import escape
+from pathlib import Path
 from urllib.parse import parse_qs
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import RedirectResponse, Response
+from fastapi.templating import Jinja2Templates
 
 from nettracker.web.sessions import SessionCapacityError, SessionStore
 
@@ -58,6 +59,7 @@ def install_browser_auth(
     credential: str | None,
     *,
     sessions: SessionStore | None = None,
+    templates: Jinja2Templates | None = None,
 ) -> Callable[[Request], None]:
     """Install once, instead of legacy login routes; return the auth dependency.
 
@@ -67,6 +69,7 @@ def install_browser_auth(
     """
     store = sessions if sessions is not None else SessionStore()
     key = secrets.token_bytes(32)
+    pages = templates or Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     def signature(purpose: str, value: str) -> str:
         return hmac.digest(key, f"{purpose}:{value}".encode(), "sha256").hex()
@@ -82,13 +85,22 @@ def install_browser_auth(
             path="/",
         )
 
-    def page(content: str, status: int = 200) -> HTMLResponse:
-        return HTMLResponse(
-            '<!doctype html><html lang="fr"><meta charset="utf-8">'
-            "<title>Session · Home Network Tracker</title><main>" + content + "</main></html>",
+    def page(
+        request: Request, name: str, context: dict[str, object], status: int = 200
+    ) -> Response:
+        return pages.TemplateResponse(
+            request,
+            name,
+            context,
             status_code=status,
-            headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+            headers={"Cache-Control": "no-store", "Referrer-Policy": "same-origin"},
         )
+
+    def login_form(request: Request, nonce: str, *, error: bool = False) -> Response:
+        context = {"csrf": signature("login", nonce), "error": error}
+        response = page(request, "login.html", context, 401 if error else 200)
+        cookie(response, request, PREAUTH_COOKIE, nonce, 600)
+        return response
 
     def browser_session(request: Request) -> str:
         session = store.resolve(request.cookies.get(COOKIE_NAME))
@@ -111,17 +123,7 @@ def install_browser_auth(
     def login_page(request: Request) -> Response:
         if not credential:
             return RedirectResponse("/", 303)
-        nonce = secrets.token_urlsafe(32)
-        csrf = signature("login", nonce)
-        response = page(
-            '<h1>Connexion</h1><form method="post" action="/login">'
-            f'<input type="hidden" name="csrf" value="{csrf}">'
-            '<label>Jeton <input type="password" name="token" '
-            'autocomplete="current-password" required></label>'
-            '<button type="submit">Se connecter</button></form>'
-        )
-        cookie(response, request, PREAUTH_COOKIE, nonce, 600)
-        return response
+        return login_form(request, secrets.token_urlsafe(32))
 
     @app.post("/login")
     async def login(request: Request) -> Response:
@@ -132,7 +134,7 @@ def install_browser_auth(
         if len(nonce) != 43 or not _matches(signature("login", nonce), form["csrf"]):
             raise HTTPException(403, "Protection CSRF invalide")
         if not _matches(credential, form["token"]):
-            return page('<p>Jeton invalide.</p><a href="/login">Réessayer</a>', 401)
+            return login_form(request, nonce, error=True)
         try:
             session = store.issue()
         except SessionCapacityError:
@@ -146,12 +148,8 @@ def install_browser_auth(
     @app.get("/logout")
     def logout_page(request: Request) -> Response:
         session = browser_session(request)
-        csrf = escape(signature("logout", session), quote=True)
-        return page(
-            '<h1>Déconnexion</h1><form method="post" action="/logout">'
-            f'<input type="hidden" name="csrf" value="{csrf}">'
-            '<button type="submit">Confirmer la déconnexion</button></form>'
-        )
+        request.state.browser_session_id = session
+        return page(request, "logout.html", {"csrf": signature("logout", session)})
 
     @app.post("/logout")
     async def logout(request: Request) -> Response:

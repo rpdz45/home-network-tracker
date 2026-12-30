@@ -1,67 +1,43 @@
 {# Temporal ICMP aggregates; empty buckets remain unknown. #}
-{% from "presentation.html" import local_time %}
-<section aria-labelledby="history-title">
-<h2 id="history-title">Historique ICMP — {{ '24 heures' if series.window == '24h' else '7 jours' }}</h2>
-<form method="get" action="/devices/{{ device['id'] }}">
-<label for="history-window">Période</label>
-<select id="history-window" name="window">
-<option value="24h"{% if series.window == '24h' %} selected{% endif %}>24 heures</option>
-<option value="7d"{% if series.window == '7d' %} selected{% endif %}>7 jours</option>
-</select>
-<button type="submit">Afficher</button>
-</form>
-<p>Du {{ local_time(series.start) }} au {{ local_time(series.end) }} (heure de Paris, borne de fin exclue).
-96 créneaux de {{ series.minutes }} minutes, espacés selon le temps et non le nombre de mesures.</p>
-<p class="note">Les calculs restent en UTC. Lors d'un changement d'heure, deux heures locales peuvent se répéter ; leur horodatage source est disponible au survol des dates.</p>
-<style>
-.history-scroll { overflow-x: auto; }
-.history-plot { display: flex; height: 10rem; min-width: 36rem; gap: 2px;
-  border-bottom: 1px solid currentColor; margin-block: 1rem; }
-.history-slot { flex: 1; min-width: 0; display: flex; align-items: flex-end;
-  background: #e3e6ec; }
-.history-bar { width: 100%; background: #01696f; }
-.history-mark { width: 100%; text-align: center; font-size: .75rem; }
-.history-axis { display: flex; justify-content: space-between; gap: 1rem; }
-</style>
-<h3>Latence moyenne des réponses par créneau (ms)</h3>
-<p>Échelle : 0 à {{ series.scale_ms }} ms. ? : sans mesure ; × : aucune latence de réponse.
-Une barre de hauteur nulle peut représenter une réponse valide de 0 ms.</p>
-<div class="history-scroll">
-<div class="history-plot" role="img" aria-label="Latences moyennes par créneau ; données dans le tableau ci-dessous.">
+{% from "presentation.html" import counted, local_time %}
+{% set states = {'unknown': 'aucune mesure', 'no_reply': 'sans réponse', 'reply': 'réponses seules', 'mixed': 'réponses partielles'} %}
+<section class="sec" aria-labelledby="history-title" data-panel>
+<div class="sec-h"><h2 id="history-title">Historique ICMP, {{ '24 heures' if series.window == '24h' else '7 jours' }}</h2>
+<p>Latence moyenne des réponses, par créneau de {{ series.minutes }} minutes. Un créneau vide signifie « sans mesure », jamais « disponible » ou « hors ligne ».</p></div>
+<div class="sec-b">
+<div class="chart-top">
+<p class="readout" data-readout>{% if series.ratio is not none %}{{ counted(series.replies, 'réponse') }} sur {{ counted(series.count, 'mesure') }}, soit {{ ('%.1f'|format(series.ratio))|replace('.', ',') }} %{% else %}Aucune mesure ICMP dans cette fenêtre. Disponibilité inconnue.{% endif %}</p>
+<nav class="filters" aria-label="Période">
+<a href="/devices/{{ device['id'] }}?window=24h" data-window{% if series.window == '24h' %} aria-current="true"{% endif %}>24 h</a>
+<a href="/devices/{{ device['id'] }}?window=7d" data-window{% if series.window == '7d' %} aria-current="true"{% endif %}>7 jours</a>
+</nav>
+</div>
+{% if series.ratio %}<p class="peak"><span>{{ ('%.1f'|format(series.scale_ms))|replace('.', ',') }} ms</span></p>{% endif %}
+<div class="chart" data-chart>
+<svg viewBox="0 0 96 100" preserveAspectRatio="none" role="img" aria-label="Latences moyennes par créneau, données dans le tableau ci-dessous">
 {% for bucket in series.buckets %}
-<div class="history-slot" title="{{ bucket.start|paris_datetime }} — {{ bucket.end|paris_datetime }} (Paris) ; sources UTC : {{ bucket.start }} — {{ bucket.end }} : {{ bucket.count }} mesure(s)">
-{% if bucket.mean_ms is not none %}
-<div class="history-bar" style="height: {{ (bucket.mean_ms / series.scale_ms * 100)|round(2) }}%;"></div>
-{% else %}
-<span class="history-mark">{{ '?' if bucket.count == 0 else '×' }}</span>
-{% endif %}
-</div>
+{% set height = [bucket.mean_ms / series.scale_ms * 96, 1.5]|max if bucket.mean_ms is not none else 0 %}
+<g class="history-slot" data-read="{{ bucket.start|paris_datetime }} : {% if bucket.mean_ms is not none %}{{ ('%.1f'|format(bucket.mean_ms))|replace('.', ',') }} ms, {{ counted(bucket.replies, 'réponse') }} sur {{ bucket.count }}{% else %}{{ states[bucket.status] }}{% endif %}"><rect class="hit" x="{{ loop.index0 }}" y="0" width="1" height="100"/>{% if bucket.mean_ms is not none %}<rect class="ok" x="{{ loop.index0 + 0.12 }}" y="{{ (98 - height)|round(2) }}" width=".76" height="{{ height|round(2) }}"/>{% elif bucket.count %}<rect class="no" x="{{ loop.index0 + 0.12 }}" y="94" width=".76" height="4"/>{% endif %}</g>
 {% endfor %}
+</svg>
 </div>
-<div class="history-axis"><span>{{ local_time(series.start) }}</span><span>{{ local_time(series.end) }}</span></div>
-</div>
-{% if series.ratio is not none %}
-<p>{{ series.replies }} réponse(s) sur {{ series.count }} mesure(s), soit
-{{ '%.1f'|format(series.ratio) }} % des sondes enregistrées dans cette fenêtre.</p>
-{% else %}
-<p>Aucune mesure ICMP dans cette fenêtre. Disponibilité inconnue.</p>
-<p class="note">Une découverte passive ne remplit pas ce graphique. Des mesures ICMP doivent être explicitement activées et enregistrées ; ouvrir cette fiche ne lance aucun ping.</p>
+<div class="axis"><span>{{ local_time(series.start) }}</span><span>{{ local_time(series.end) }}</span></div>
+{% if series.ratio is none %}
+<p class="note">Une découverte passive ne remplit pas ce graphique. Des mesures ICMP doivent être explicitement activées et enregistrées ; ouvrir cette fiche ne lance aucun ping.</p>
 {% endif %}
-<p class="note">Ce ratio n’est pas un uptime temporel ni un taux de paquets reçus.
-Un créneau vide signifie « sans mesure », jamais « disponible » ou « hors ligne ».
-Même un créneau avec des réponses ne prouve pas une disponibilité continue entre les sondes.
-Aucune courbe ne relie les créneaux ; aucune extrapolation. Une non-réponse ICMP ne prouve pas une déconnexion.</p>
-<details>
+<details data-page>
 <summary>Données par créneau (heure de Paris)</summary>
-<div class="history-scroll">
+<p class="note">Ce ratio n'est pas un uptime temporel ni un taux de paquets reçus. Même un créneau avec des réponses ne prouve pas une disponibilité continue entre les sondes. Une non-réponse ICMP ne prouve pas une déconnexion. Les calculs restent en UTC : lors d'un changement d'heure, deux heures locales peuvent se répéter ; leurs horodatages sources UTC s'affichent au survol des dates.</p>
+<div class="scroll tall" role="region" aria-label="Données par créneau" tabindex="0">
 <table>
-<thead><tr><th>Début inclus</th><th>Fin exclue</th><th>Mesures</th><th>Réponses</th><th>État observé</th><th>Moyenne (ms)</th><th>Maximum (ms)</th></tr></thead>
+<thead><tr><th scope="col">Début inclus</th><th scope="col">Fin exclue</th><th scope="col">Mesures</th><th scope="col">Réponses</th><th scope="col">État observé</th><th scope="col">Moyenne (ms)</th><th scope="col">Maximum (ms)</th></tr></thead>
 <tbody>
 {% for bucket in series.buckets %}
-<tr><td>{{ local_time(bucket.start) }}</td><td>{{ local_time(bucket.end) }}</td><td>{{ bucket.count }}</td><td>{{ bucket.replies }}</td><td>{{ {'unknown': 'sans mesure', 'no_reply': 'non-réponses seules', 'reply': 'réponses seules', 'mixed': 'mixte'}[bucket.status] }}</td><td>{{ bucket.mean_ms if bucket.mean_ms is not none else '—' }}</td><td>{{ bucket.peak_ms if bucket.peak_ms is not none else '—' }}</td></tr>
+<tr><td>{{ local_time(bucket.start) }}</td><td>{{ local_time(bucket.end) }}</td><td>{{ bucket.count }}</td><td>{{ bucket.replies }}</td><td>{{ states[bucket.status] }}</td><td>{{ (bucket.mean_ms|round(2)) if bucket.mean_ms is not none else '' }}</td><td>{{ bucket.peak_ms if bucket.peak_ms is not none else '' }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
 </details>
+</div>
 </section>

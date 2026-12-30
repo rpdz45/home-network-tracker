@@ -1,5 +1,8 @@
 # Fiche appareil, historique et événements
 
+Cette note décrit un lot antérieur. L'interface actuelle est décrite dans
+[DASHBOARD_INTERFACE.md](DASHBOARD_INTERFACE.md).
+
 ## Périmètre
 
 Ce lot poursuit la refonte après la PR nº 42. Une macro partagée affiche

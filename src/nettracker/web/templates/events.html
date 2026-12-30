@@ -1,27 +1,45 @@
 {% extends "base.html" %}
-{% from "presentation.html" import local_time %}
+{% from "presentation.html" import notification, events_fr %}
+{% from "icons.html" import icon %}
+{% set section = 'events' %}
 {% block title %}Événements · Home Network Tracker{% endblock %}
 {% block content %}
-<p class="eyebrow">JOURNAL LOCAL</p>
-<h1>Événements récents</h1>
-<p class="lede">Horaires affichés à l'heure de Paris. Les codes techniques restent disponibles pour le diagnostic.</p>
-<div class="panel table-scroll" role="region" aria-label="Événements récents" tabindex="0">
-<table>
-<thead><tr><th scope="col">Date · Paris</th><th scope="col">Événement</th><th scope="col">Appareil</th><th scope="col">Notifications</th><th scope="col">Détails techniques</th></tr></thead>
-<tbody>
-{% for e in events %}
-<tr>
-<td>{{ local_time(e['created_at']) }}</td>
-<td>{{ 'Nouvel appareil' if e['kind'] == 'new_device' else 'Événement réseau' }}<code class="secondary note">{{ e['kind'] }}</code></td>
-<td>{% if e['device_id'] %}<a href="/devices/{{ e['device_id'] }}">{{ e['alias'] or e['hostname'] or ('Appareil n°' ~ e['device_id']) }}</a>{% else %}Sans appareil associé{% endif %}</td>
-<td>{{ 'Simulation — aucun envoi' if e['statuses'] == 'dry_run' else 'Aucune notification enregistrée' if not e['statuses'] else 'Statuts techniques ci-dessous' }}{% if e['statuses'] %}<code class="secondary note">{{ e['statuses'] }}</code>{% endif %}</td>
-<td><code>{{ e['details'] or 'Aucun détail' }}</code></td>
-</tr>
-{% else %}
-<tr><td class="empty" colspan="5">Aucun événement.</td></tr>
+<div class="head"><h1>Événements</h1><p class="fresh"><span>Les 100 plus récents, heures de Paris</span></p></div>
+<div class="list" data-list data-noun="événement">
+{% if events %}
+<div class="tools">
+<label class="search">{{ icon('search') }}<input type="search" data-search placeholder="Appareil, événement, détail" aria-label="Rechercher un événement" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+<div class="filters" role="group" aria-label="Filtrer les événements">
+<button type="button" data-filter="" aria-pressed="true">Tous <span></span></button>
+{% for kind, group in events|groupby('kind') %}
+<button type="button" data-filter="{{ kind }}" aria-pressed="false">{{ events_fr.get(kind, 'Événement réseau') }} <span></span></button>
 {% endfor %}
-</tbody>
-</table>
 </div>
-<p class="note">Les notifications sont des enregistrements locaux : <code>dry_run</code> signifie que rien n'a été envoyé.</p>
+</div>
+{% endif %}
+<table class="log">
+<thead><tr><th scope="col" class="c-time">Date</th><th scope="col">Événement</th><th scope="col">Appareil</th><th scope="col">Détails techniques</th><th scope="col" class="c-notif">Notification</th></tr></thead>
+{% set day = namespace(value=none) %}
+{% for e in events %}
+{% set stamp = (e['created_at']|paris_datetime).split(' · ') %}
+{% if stamp[-1] != day.value %}
+{% if day.value is not none %}</tbody>{% endif %}
+{% set day.value = stamp[-1] %}
+<tbody><tr class="day"><th scope="rowgroup" colspan="5">{{ stamp[-1] }}</th></tr>
+{% endif %}
+<tr data-tags="{{ e['kind'] }}">
+<td class="c-time"><time title="Horodatage source : {{ e['created_at'] or 'absent' }}">{{ stamp[0] }}</time></td>
+<td class="c-kind"><span title="{{ e['kind'] }}">{{ events_fr.get(e['kind'], 'Événement réseau') }}</span></td>
+<td class="c-dev">{% if e['device_id'] %}<a href="/devices/{{ e['device_id'] }}">{{ e['alias'] or e['hostname'] or ('Appareil n°' ~ e['device_id']) }}</a>{% else %}<span class="muted">Sans appareil associé</span>{% endif %}</td>
+<td class="c-det">{% if e['details'] %}<code>{{ e['details'] }}</code>{% endif %}</td>
+<td class="c-notif muted">{{ notification(e['statuses']) }}</td>
+</tr>
+{% if loop.last %}</tbody>{% endif %}
+{% else %}
+<tbody><tr><td class="empty" colspan="5">Aucun événement.</td></tr></tbody>
+{% endfor %}
+</table>
+<p class="empty" data-empty hidden></p>
+<p class="note">Les notifications sont des enregistrements locaux : « simulation » (<code>dry_run</code>) signifie que rien n'a été envoyé.</p>
+</div>
 {% endblock %}
