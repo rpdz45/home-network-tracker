@@ -14,7 +14,6 @@ Le mode local sans administration Bbox reste inchangé. Aucun blocage ajouté.
   confidentialité avant toute activation. Notre code ne l'installe ni ne le lance.
 - Fournir `NETTRACKER_FING_ENABLED=true` et `NETTRACKER_FING_API_KEY` dans
   l'environnement du processus serveur. La clé vient des paramètres API Fing.
-- Configurer le jeton api.token du dashboard, obligatoire même sur loopback.
 - Initialiser la base existante et conserver allowed_subnets correctement borné.
 - Redémarrer le dashboard après modification des variables. Le chargeur `.env`
   actuel ne les injecte pas automatiquement dans os.environ.

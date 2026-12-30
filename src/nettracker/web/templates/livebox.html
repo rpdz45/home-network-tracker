@@ -24,7 +24,6 @@
 <div class="sec-b"><dl class="kv">
 <dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture désactivée côté serveur.{% endif %}</dd>
 <dt>Box ciblée</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Configurer l'adresse de la Livebox côté serveur.{% endif %}</dd>
-{% if not has_token %}<dt>Connexion</dt><dd>Un jeton de connexion au dashboard est obligatoire.</dd>{% endif %}
 </dl></div>
 </section>
 {% if can_read %}

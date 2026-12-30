@@ -15,8 +15,7 @@ Copy-Item .\nettracker.db .\nettracker.db.bak
 
 Adapter le nom du fichier si `database_path` a été modifié.
 
-Depuis le tableau de bord : ouvrir **Réseau**, puis lancer le scan. Il faut être
-connecté avec le jeton `NETTRACKER_API_TOKEN`.
+Depuis le tableau de bord : ouvrir **Réseau**, puis lancer le scan.
 
 Depuis un terminal :
 
@@ -64,7 +63,7 @@ les pings. C'est ce qui permet de le trouver.
 - Les réponses extérieures au réseau sont ignorées ; les appareils classés
   « ignoré » ne sont pas interrogés.
 - Ouvrir la page **Réseau** ne lit que la table de routage et le cache du système.
-- Le lancement web exige une session et un jeton CSRF. Un seul scan à la fois.
+- Le lancement web exige une page ouverte sur cet ordinateur (ou une session) et un jeton CSRF. Un seul scan à la fois.
 
 ## Lire le résultat
 

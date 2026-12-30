@@ -46,7 +46,7 @@ Version décidée par le propriétaire le 30 décembre 2026. Elle remplace l'obl
 1. **Le réseau est automatique.** L'outil travaille sur le réseau privé auquel la machine est reliée, sans plage à saisir ni confirmation à donner, y compris quand ce réseau change. `allowed_subnets` est facultatif et sert à imposer une autre plage au suivi par ping, à l'ARP brut et à nmap. Les adresses publiques (hors RFC 1918) sont toujours refusées, et la détection écarte les VPN et les tunnels. Un scan couvre 256 adresses au plus.
 2. **Un maximum d'informations, sans accès au routeur.** Toute source locale utile peut être interrogée (cache du système, mDNS, UPnP, WS-Discovery, NetBIOS, DNS de la box, etc.). Chaque valeur garde sa source et sa date, et ne remplace jamais un choix du propriétaire. Un scan part d'une commande, d'un bouton ou d'un suivi activé ; ouvrir une page n'envoie rien. Aucun mot de passe n'est essayé. Le scan de ports est désactivé par défaut, limité aux appareils listés, avec limitation de débit.
 3. Aucun test ne doit émettre de paquets réels : tout accès réseau passe par des interfaces remplaçables (scapy, sous-processus nmap, ping).
-4. Le dashboard et l'API écoutent sur `127.0.0.1` par défaut. Toute exposition sur le LAN exige un jeton d'authentification configuré.
+4. Le dashboard est une application locale : il écoute sur `127.0.0.1` et s'ouvre sans connexion, modifications comprises (décision du propriétaire, 30 décembre 2026). Toute exposition sur le LAN exige un jeton d'authentification configuré.
 5. Droits minimaux : documenter précisément ce qui exige root/admin (envoi ARP brut) et isoler ce code dans un module dédié. Le reste tourne sans privilèges.
 
 ### 2.2 Secrets et Git

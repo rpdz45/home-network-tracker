@@ -28,7 +28,10 @@ def test_navigation_requires_enabled_app_and_browser_session(
         enabled=True,
     )
     settings = Settings.model_validate(
-        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": "synthetic-nav-credential"}}
+        {
+            "allowed_subnets": ["192.168.1.0/24"],
+            "api": {"token": "synthetic-nav-credential", "require_login": True},
+        }
     )
     app = create_app(settings, livebox_guard=guard, livebox_control_enabled=enabled)
     state = SimpleNamespace()

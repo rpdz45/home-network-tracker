@@ -19,8 +19,8 @@ Variables de l'environnement du processus, lues à la création de l'application
 
 Ces nouvelles variables ne sont pas chargées automatiquement depuis `.env`
 ou `config.toml`. Leur modification exige de redémarrer le serveur. Seule la
-valeur exacte `true` active les indicateurs. Le jeton du dashboard utilise
-le chargement existant et reste requis même pour une écoute sur localhost.
+valeur exacte `true` active les indicateurs. Aucun jeton de dashboard
+n'est requis pour une écoute sur localhost.
 Configurer les secrets localement, sans les envoyer dans le chat, les mettre
 dans une URL ou les enregistrer dans Git. Aucun exemple ne contient de mot
 de passe réel. Le secret reste dans l'environnement et en mémoire dans un

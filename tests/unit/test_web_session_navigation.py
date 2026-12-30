@@ -16,14 +16,14 @@ def settings(path: Path, *, authenticated: bool = True) -> Settings:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(path),
-            "api": {"token": CREDENTIAL} if authenticated else {},
+            "api": {"token": CREDENTIAL, "require_login": True} if authenticated else {},
         }
     )
 
 
 def test_logout_navigation_requires_a_browser_session(tmp_path: Path) -> None:
     path = tmp_path / "absent.db"
-    with TestClient(create_app(settings(path))) as client:
+    with TestClient(create_app(settings(path)), base_url="http://127.0.0.1") as client:
         page = client.get("/routers", headers={"Authorization": f"Bearer {CREDENTIAL}"})
         assert page.status_code == 200
         assert 'href="/logout"' not in page.text
@@ -53,7 +53,9 @@ def test_logout_navigation_requires_a_browser_session(tmp_path: Path) -> None:
 
 def test_no_credential_means_no_logout_navigation(tmp_path: Path) -> None:
     path = tmp_path / "absent.db"
-    with TestClient(create_app(settings(path, authenticated=False))) as client:
+    with TestClient(
+        create_app(settings(path, authenticated=False)), base_url="http://127.0.0.1"
+    ) as client:
         page = client.get("/routers")
         assert page.status_code == 200
         assert 'href="/logout"' not in page.text

@@ -58,7 +58,7 @@ def page(path: Path) -> str:
         {"allowed_subnets": ["192.168.1.0/24"], "database_path": str(path)}
     )
     before = snapshot(path)
-    with TestClient(create_app(settings, clock=lambda: NOW)) as client:
+    with TestClient(create_app(settings, clock=lambda: NOW), base_url="http://127.0.0.1") as client:
         response = client.get("/")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"

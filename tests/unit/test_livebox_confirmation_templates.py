@@ -41,7 +41,7 @@ def test_all_stages_share_navigation_without_exposing_session() -> None:
         enabled=True,
     )
     settings = Settings.model_validate(
-        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": CREDENTIAL}}
+        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": CREDENTIAL, "require_login": True}}
     )
     app = create_app(settings, livebox_guard=guard, livebox_control_enabled=True)
     with TestClient(app) as client:

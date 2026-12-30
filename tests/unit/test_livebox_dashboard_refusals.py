@@ -28,7 +28,7 @@ def application() -> tuple[FastAPI, list[AccessRequest]]:
         enabled=True,
     )
     settings = Settings.model_validate(
-        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": CREDENTIAL}}
+        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": CREDENTIAL, "require_login": True}}
     )
     return create_app(settings, livebox_guard=guard, livebox_control_enabled=True), calls
 

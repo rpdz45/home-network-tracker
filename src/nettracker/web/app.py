@@ -63,7 +63,7 @@ ERROR_TITLES = {
 
 def _expected_credential(settings: Settings) -> str | None:
     configured = settings.api.token
-    if configured is None:
+    if configured is None or not settings.api.login_required:
         return None
     return configured.get_secret_value() or None
 
@@ -136,7 +136,7 @@ def create_app(
     if type(livebox_control_enabled) is not bool:
         raise ValueError("livebox_control_enabled must be a bool")
     if livebox_control_enabled and (expected is None or livebox_guard is None):
-        raise ValueError("Livebox control requires a credential and a server-owned guard")
+        raise ValueError("Livebox control requires a login and a server-owned guard")
     csrf_key = secrets.token_bytes(32)
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["paris_datetime"] = paris_datetime
@@ -232,8 +232,8 @@ def create_app(
                 "identity_at": max((row["retrieved_at"] for row in observations), default=""),
                 "sightings": queries.device_sightings(conn, device_id),
                 "events": queries.device_events(conn, device_id),
-                "can_edit": expected is not None and device["merged_into"] is None,
-                "csrf": csrf_for(device_id) if expected is not None else "",
+                "can_edit": device["merged_into"] is None,
+                "csrf": csrf_for(device_id),
                 "device_types": sorted(DEVICE_TYPES),
                 "series": load_series(conn, device_id, clock(), window),
             }
@@ -241,10 +241,6 @@ def create_app(
 
     @protected.post("/devices/{device_id}/edit")
     async def edit_device(request: Request, device_id: int) -> Response:
-        if expected is None:
-            raise HTTPException(
-                status_code=403, detail="Configurer un jeton pour modifier un appareil"
-            )
         origin = request.headers.get("origin")
         if origin is not None and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(status_code=403, detail="Origine refusée")

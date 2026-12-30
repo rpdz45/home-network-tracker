@@ -21,7 +21,7 @@ def settings(*, authenticated: bool = True) -> Settings:
     return Settings.model_validate(
         {
             "allowed_subnets": ["192.168.1.0/24"],
-            "api": {"token": CREDENTIAL if authenticated else None},
+            "api": {"token": CREDENTIAL if authenticated else None, "require_login": authenticated},
         }
     )
 
@@ -69,9 +69,9 @@ def test_routes_absent_by_default_even_with_guard() -> None:
 
 
 def test_enable_requires_credential_and_guard() -> None:
-    with pytest.raises(ValueError, match="requires a credential"):
+    with pytest.raises(ValueError, match="requires a login"):
         create_app(settings(), livebox_control_enabled=True)
-    with pytest.raises(ValueError, match="requires a credential"):
+    with pytest.raises(ValueError, match="requires a login"):
         create_app(
             settings(authenticated=False), livebox_guard=guard([]), livebox_control_enabled=True
         )

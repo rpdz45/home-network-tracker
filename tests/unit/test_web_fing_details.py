@@ -52,7 +52,7 @@ def page(path: Path, device_id: int) -> str:
     settings = Settings.model_validate(
         {"allowed_subnets": ["192.168.1.0/24"], "database_path": str(path)}
     )
-    with TestClient(create_app(settings, clock=lambda: NOW)) as client:
+    with TestClient(create_app(settings, clock=lambda: NOW), base_url="http://127.0.0.1") as client:
         response = client.get(f"/devices/{device_id}")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"

@@ -70,10 +70,10 @@ def client_for(tmp_path: Path, *, token: bool = True) -> TestClient:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "test.db"),
-            "api": {"token": CREDENTIAL} if token else {},
+            "api": {"token": CREDENTIAL, "require_login": True} if token else {},
         }
     )
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1")
     if token:
         client.headers["Authorization"] = f"Bearer {CREDENTIAL}"
     return client
@@ -110,8 +110,8 @@ def test_missing_configuration(
 def test_authentication_required(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     activate(monkeypatch)
     with client_for(tmp_path, token=False) as client:
-        assert "<form" not in client.get("/identification/fing").text
-        assert client.post("/identification/fing/read", data={}).status_code == 403
+        assert "<form" in client.get("/identification/fing").text, "this computer needs no login"
+        assert client.post("/identification/fing/read", data={"csrf": "0"}).status_code == 422
     with client_for(tmp_path) as client:
         client.headers.pop("Authorization")
         assert client.get("/identification/fing", follow_redirects=False).status_code == 303

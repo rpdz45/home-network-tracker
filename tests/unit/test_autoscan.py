@@ -283,13 +283,14 @@ class Page:
             {
                 "allowed_subnets": ["192.168.1.0/24"],
                 "database_path": str(self.path),
-                "api": {"token": TOKEN if token else None},
+                "api": {"token": TOKEN if token else None, "require_login": token},
             }
         )
         self.network: DetectedNetwork | None = NETWORK
         self.problem = "no private IPv4 network with a gateway is attached"
         self.client = TestClient(
-            create_app(settings, network_detector=self.detect, scan_probes=lan.probes())
+            create_app(settings, network_detector=self.detect, scan_probes=lan.probes()),
+            base_url="http://127.0.0.1",
         )
         if token:
             page = self.client.get("/login").text
@@ -360,7 +361,7 @@ def test_scan_follows_the_network_attached_at_the_click(tmp_path: Path, lan: Fak
     assert "4 appareils trouvés" in page.finish()
 
 
-def test_bearer_token_or_missing_token_cannot_start_a_scan(tmp_path: Path, lan: FakeLan) -> None:
+def test_bearer_token_cannot_start_a_scan_and_local_use_can(tmp_path: Path, lan: FakeLan) -> None:
     page = Page(tmp_path, lan)
     form = page.form()
     page.client.cookies.clear()
@@ -369,9 +370,11 @@ def test_bearer_token_or_missing_token_cannot_start_a_scan(tmp_path: Path, lan: 
     (tmp_path / "local").mkdir()
     local = Page(tmp_path / "local", lan, token=False)
     text = local.client.get("/scan").text
-    assert "nettracker discover" in text and "<form" not in text
-    assert local.client.post("/scan", data=form).status_code == 403
+    assert "nettracker discover" not in text and "<form" in text
+    assert local.client.post("/scan", data=form).status_code == 403, "form of another process"
     assert lan.sent == []
+    assert local.client.post("/scan", data=local.form()).status_code == 200
+    assert "4 appareils trouvés" in local.finish()
 
 
 def test_missing_network_and_vpn_are_explained(tmp_path: Path, lan: FakeLan) -> None:

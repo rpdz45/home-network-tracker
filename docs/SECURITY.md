@@ -9,7 +9,8 @@ Cet outil ne doit être utilisé que sur **ton propre réseau**. Scanner un rés
 | Menace | Mesure |
 |---|---|
 | Scan d'un réseau tiers ou d'Internet | Réseau privé attaché à la machine uniquement, ou plages de `allowed_subnets` si elles sont fixées ; refus des adresses publiques (hors RFC 1918) ; la détection écarte les VPN et les tunnels. Aucune confirmation n'est demandée sur un nouveau réseau privé : c'est à toi de ne pas lancer de scan ailleurs que chez toi |
-| Accès non autorisé au dashboard | Écoute sur `127.0.0.1` par défaut ; jeton d'authentification exigé pour toute exposition sur le LAN |
+| Accès non autorisé au dashboard | Écoute sur `127.0.0.1` par défaut, sans connexion : tout programme ou utilisateur de cet ordinateur peut donc y accéder. Jeton exigé pour toute exposition sur le LAN ; mettre `api.require_login = true` derrière un proxy |
+| Site web malveillant ouvert sur le même ordinateur | Nom d'hôte non local refusé (DNS rebinding), contrôle d'origine et jeton CSRF sur chaque formulaire |
 | Fuite de secrets | Secrets uniquement dans `.env` (ignoré par Git) ; gitleaks en CI et en pre-commit ; secrets jamais écrits dans les logs |
 | Fuite de données du foyer | MAC, IP et noms d'appareils stockés en local uniquement ; aucune télémétrie ; envoi externe limité aux notifications choisies |
 | Dépendances vulnérables | `pip-audit` et `bandit` en CI |
@@ -73,7 +74,7 @@ La suppression est définitive : sauvegarde la base avant la première exécutio
 
 ## Identifications Fing (optionnelles)
 
-L'intégration est désactivée par défaut. La lecture exige `NETTRACKER_FING_ENABLED=true`, une clé `NETTRACKER_FING_API_KEY` côté serveur (jamais dans un formulaire, un log ou le dépôt), un jeton de dashboard, le routeur authentifié, un jeton CSRF, un contrôle d'origine et une confirmation explicite. La requête vise une adresse locale fixe (`127.0.0.1:49090`), sans redirection ni proxy, avec une réponse limitée à 2 Mio et 60 secondes entre deux lectures. Fing peut collecter de son côté : vérifier ses paramètres de confidentialité.
+L'intégration est désactivée par défaut. La lecture exige `NETTRACKER_FING_ENABLED=true`, une clé `NETTRACKER_FING_API_KEY` côté serveur (jamais dans un formulaire, un log ou le dépôt), l'accès au dashboard, un jeton CSRF, un contrôle d'origine et une confirmation explicite. La requête vise une adresse locale fixe (`127.0.0.1:49090`), sans redirection ni proxy, avec une réponse limitée à 2 Mio et 60 secondes entre deux lectures. Fing peut collecter de son côté : vérifier ses paramètres de confidentialité.
 
 Le stockage est une action distincte, avec sa propre confirmation. L'aperçu est conservé côté serveur (un seul par processus, jeton aléatoire à usage unique, dix minutes) : le navigateur n'envoie jamais de fabricant ou de modèle à enregistrer. Seules les correspondances exactes MAC + IP avec les découvertes locales actuelles, dans `allowed_subnets`, sont conservées. Aucun appareil n'est créé, fusionné ou approuvé, et ni l'alias ni le statut connu ne changent. Les requêtes SQL sont paramétrées et les textes fournisseur sont échappés à l'affichage.
 

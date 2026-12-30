@@ -31,7 +31,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "storage.db"),
-            "api": {"token": "synthetic-dashboard-token"},
+            "api": {"token": "synthetic-dashboard-token", "require_login": True},
         }
     )
     with closing(connect(settings.database_path)) as conn:
@@ -53,7 +53,9 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
     monkeypatch.setattr(fing, "read_inventory", read)
     return TestClient(
-        create_app(settings), headers={"Authorization": "Bearer synthetic-dashboard-token"}
+        create_app(settings),
+        headers={"Authorization": "Bearer synthetic-dashboard-token"},
+        base_url="http://127.0.0.1",
     )
 
 

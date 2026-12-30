@@ -25,7 +25,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(path),
-            "api": {"token": CREDENTIAL},
+            "api": {"token": CREDENTIAL, "require_login": True},
         }
     )
     conn = connect(path)
@@ -80,7 +80,9 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
         repo.upsert_device("02:00:00:00:00:03", seen_at=NOW, hostname="empty-fixture")
     finally:
         conn.close()
-    with TestClient(create_app(settings, clock=lambda: NOW)) as browser:
+    with TestClient(
+        create_app(settings, clock=lambda: NOW), base_url="http://127.0.0.1"
+    ) as browser:
         browser.headers["Authorization"] = f"Bearer {CREDENTIAL}"
         yield browser
 

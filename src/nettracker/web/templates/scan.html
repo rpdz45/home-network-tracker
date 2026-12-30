@@ -32,7 +32,7 @@
 <div class="acts"><button class="main" type="submit">{{ 'Relancer le scan' if state.report else 'Scanner ce réseau' }}</button></div>
 </form>
 {% else %}
-<p>{% if has_token %}Connectez-vous avec le jeton dans ce navigateur pour lancer le scan ici.{% else %}Le tableau de bord n'a pas de jeton, il reste donc en lecture seule. Définissez <code>NETTRACKER_API_TOKEN</code>, ou lancez le scan dans un terminal :{% endif %}</p>
+<p>Le scan se lance depuis un navigateur connecté, ou dans un terminal :</p>
 <p><code data-copy>nettracker discover</code></p>
 {% endif %}
 {% elif problem == 'vpn' %}

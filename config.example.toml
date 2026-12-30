@@ -73,6 +73,9 @@ latency_high_ms = 200
 timeout_seconds = 5.0
 
 [api]
-# Keep loopback unless you set NETTRACKER_API_TOKEN in .env.
+# On 127.0.0.1 the dashboard opens without a login, for this computer only.
+# Any other address requires NETTRACKER_API_TOKEN in .env and a login.
 host = "127.0.0.1"
 port = 8080
+# Set to true behind a reverse proxy: other machines then reach the loopback address.
+require_login = false

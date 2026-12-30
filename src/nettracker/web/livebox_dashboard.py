@@ -55,7 +55,6 @@ def install_livebox_dashboard(
     allow_http = os.environ.get("NETTRACKER_LIVEBOX5_ALLOW_HTTP") == "true"
     configured_password = SecretStr(os.environ.get("NETTRACKER_LIVEBOX5_PASSWORD", ""))
     has_password = bool(configured_password.get_secret_value())
-    has_token = settings.api.token is not None and bool(settings.api.token.get_secret_value())
     address = ""
     invalid_address = False
     raw_address = os.environ.get("NETTRACKER_LIVEBOX5_URL", "")
@@ -86,10 +85,9 @@ def install_livebox_dashboard(
                 "address": address,
                 "invalid_address": invalid_address,
                 "allow_http": allow_http,
-                "has_token": has_token,
                 "has_password": has_password,
-                "can_read": enabled and bool(address) and has_token,
-                "csrf": csrf if has_token else "",
+                "can_read": enabled and bool(address),
+                "csrf": csrf,
                 "loaded": snapshot is not None,
                 "firmware": _safe_text(snapshot.firmware, secret) if snapshot else "",
                 "rows": _device_rows(snapshot.devices, secret) if snapshot else [],
@@ -106,7 +104,7 @@ def install_livebox_dashboard(
     @protected.post("/routers/livebox/read", response_class=HTMLResponse)
     async def read_livebox(request: Request) -> Response:
         nonlocal last_attempt
-        if not enabled or not address or not has_token:
+        if not enabled or not address:
             raise HTTPException(status_code=403, detail="Lecture Livebox non configurée")
         origin = request.headers.get("origin")
         if origin is not None and origin != str(request.base_url).rstrip("/"):

@@ -27,7 +27,7 @@ def dashboard(tmp_path: Path) -> Iterator[tuple[Settings, TestClient]]:
         migrate(conn)
     finally:
         conn.close()
-    with TestClient(create_app(settings, clock=lambda: NOW)) as client:
+    with TestClient(create_app(settings, clock=lambda: NOW), base_url="http://127.0.0.1") as client:
         yield settings, client
 
 
@@ -198,9 +198,14 @@ def test_configured_authentication_protects_problem_history(
     settings, _ = dashboard
     add_scan(settings, error="PermissionError")
     protected = Settings.model_validate(
-        {**settings.model_dump(), "api": {"token": "synthetic-dashboard-credential"}}
+        {
+            **settings.model_dump(),
+            "api": {"token": "synthetic-dashboard-credential", "require_login": True},
+        }
     )
-    with TestClient(create_app(protected, clock=lambda: NOW)) as client:
+    with TestClient(
+        create_app(protected, clock=lambda: NOW), base_url="http://127.0.0.1"
+    ) as client:
         response = client.get("/", follow_redirects=False)
         assert response.status_code == 303
         assert TITLE not in response.text

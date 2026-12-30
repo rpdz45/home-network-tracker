@@ -34,10 +34,10 @@ def make_client(tmp_path: Path, *, authenticated: bool = True) -> TestClient:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "not-created.db"),
-            "api": {"token": CREDENTIAL} if authenticated else {},
+            "api": {"token": CREDENTIAL, "require_login": True} if authenticated else {},
         }
     )
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1")
     if authenticated:
         client.headers["Authorization"] = f"Bearer {CREDENTIAL}"
     return client
@@ -75,13 +75,13 @@ def test_enabled_get_still_never_reads(tmp_path: Path, monkeypatch: pytest.Monke
         assert "Blocage et déblocage indisponibles" in client.get("/routers").text
 
 
-def test_missing_dashboard_token_cannot_diagnose(
+def test_local_use_needs_no_token_but_a_complete_form(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     activate(monkeypatch)
     with make_client(tmp_path, authenticated=False) as client:
-        assert "<form" not in client.get("/routers").text
-        assert client.post("/routers/bbox/diagnose", data={}).status_code == 403
+        assert "<form" in client.get("/routers").text
+        assert client.post("/routers/bbox/diagnose", data={"csrf": "0"}).status_code == 422
 
 
 def test_existing_authentication_is_required(tmp_path: Path) -> None:

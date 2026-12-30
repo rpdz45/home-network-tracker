@@ -135,7 +135,7 @@ def application(
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(path),
-            "api": {"token": CREDENTIAL},
+            "api": {"token": CREDENTIAL, "require_login": True},
         }
     )
     app = create_app(settings, livebox_guard=guard, livebox_control_enabled=True)

@@ -6,7 +6,6 @@ Ce lot ajoute la saisie du mot de passe dans `/routers/bbox`, avec le lecteur ex
 
 ## Configuration côté serveur
 
-- Jeton du dashboard obligatoire.
 - `NETTRACKER_BBOX_AUTH_ENABLED=true`.
 - `NETTRACKER_BBOX_URL` : origine IPv4 privée explicitement autorisée par `allowed_subnets`.
 - `NETTRACKER_BBOX_EXPECTED_MODEL` : valeur exacte attendue du modèle API, à vérifier localement ; ne pas la deviner à partir du nom commercial.
@@ -17,7 +16,7 @@ L'adresse, le modèle et le fichier de confiance ne sont jamais fournis par le f
 
 ## Utilisation
 
-Après authentification au dashboard, ouvrir `/routers/bbox`, saisir le mot de passe, confirmer puis lancer la lecture. Le lecteur utilise un mot de passe seul ; aucun identifiant utilisateur n'est transmis. Un champ username non vide est refusé.
+Ouvrir `/routers/bbox`, saisir le mot de passe, confirmer puis lancer la lecture. Le lecteur utilise un mot de passe seul ; aucun identifiant utilisateur n'est transmis. Un champ username non vide est refusé.
 
 La route ne persiste pas le mot de passe saisi, ne le réaffiche pas et ne le conserve pas pour une prochaine lecture. SecretStr masque les représentations ; ce n'est ni un chiffrement ni une garantie d'effacement mémoire. Le mode historique via `NETTRACKER_BBOX_PASSWORD` reste disponible séparément.
 

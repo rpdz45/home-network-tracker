@@ -128,7 +128,8 @@ class AlertSettings(_Model):
     discord: DiscordSettings = Field(default_factory=DiscordSettings)
 
 
-def _is_loopback(host: str) -> bool:
+def is_loopback(host: str) -> bool:
+    """Tell whether a host name or address can only be reached from this computer."""
     if host == "localhost":
         return True
     try:
@@ -138,17 +139,25 @@ def _is_loopback(host: str) -> bool:
 
 
 class ApiSettings(_Model):
-    """Dashboard and API settings. Listens on loopback unless a token is configured."""
+    """Dashboard settings: no login on this computer, a token as soon as it is exposed."""
 
     host: str = "127.0.0.1"
     port: int = Field(default=8080, ge=1, le=65_535)
     token: SecretStr | None = None
+    # Behind a reverse proxy, a loopback address is reachable from elsewhere: ask for the token.
+    require_login: bool = False
+
+    @property
+    def login_required(self) -> bool:
+        return self.require_login or not is_loopback(self.host)
 
     @model_validator(mode="after")
     def require_token_when_exposed(self) -> Self:
         has_token = self.token is not None and bool(self.token.get_secret_value())
-        if not _is_loopback(self.host) and not has_token:
+        if not is_loopback(self.host) and not has_token:
             raise ValueError("api.token is required when api.host is not a loopback address")
+        if self.require_login and not has_token:
+            raise ValueError("api.token is required when api.require_login is true")
         return self
 
 

@@ -149,8 +149,7 @@ def install_fing_dashboard(
     enabled = os.environ.get("NETTRACKER_FING_ENABLED") == "true"
     api_key = SecretStr(os.environ.get("NETTRACKER_FING_API_KEY", ""))
     has_key = 1 <= len(api_key.get_secret_value()) <= 4096
-    has_token = settings.api.token is not None and bool(settings.api.token.get_secret_value())
-    can_read = enabled and has_key and has_token
+    can_read = enabled and has_key
     csrf = secrets.token_hex(32)
     lock = Lock()
     previews = FingPreviewStore()
@@ -179,9 +178,8 @@ def install_fing_dashboard(
             {
                 "enabled": enabled,
                 "has_key": has_key,
-                "has_token": has_token,
                 "can_read": can_read,
-                "csrf": csrf if has_token else "",
+                "csrf": csrf,
                 "loaded": inventory is not None,
                 "retrieved_at": inventory.retrieved_at.isoformat() if inventory else "",
                 "excluded": inventory.excluded_devices if inventory else 0,

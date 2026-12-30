@@ -117,14 +117,7 @@ def install_scan(
 
     def session(request: Request) -> str | None:
         value = getattr(request.state, "browser_session_id", None)
-        if (
-            settings.api.token is None
-            or not settings.api.token.get_secret_value()
-            or request.headers.get("authorization") is not None
-            or not isinstance(value, str)
-        ):
-            return None
-        return value or None
+        return value if isinstance(value, str) else None
 
     def csrf(value: str) -> str:
         return hmac.digest(key, ("network-scan:" + value).encode(), "sha256").hex()
@@ -152,7 +145,6 @@ def install_scan(
                     (index for index, step in enumerate(STEPS) if step[0] == state.step), 0
                 ),
                 "can_run": session_id is not None,
-                "has_token": settings.api.token is not None,
                 "csrf": csrf(session_id) if session_id else "",
                 "monitored": network is not None
                 and any(network.target.subnet_of(item) for item in settings.allowed_subnets),
@@ -163,7 +155,7 @@ def install_scan(
     async def start(request: Request) -> Response:
         session_id = session(request)
         if session_id is None:
-            raise HTTPException(403, "Connectez-vous avec le jeton pour lancer un scan")
+            raise HTTPException(403, "Connectez-vous dans un navigateur pour lancer un scan")
         form = await _form(request, {"csrf"})
         if not _matches(csrf(session_id), form["csrf"]):
             raise HTTPException(403, "Protection CSRF invalide")

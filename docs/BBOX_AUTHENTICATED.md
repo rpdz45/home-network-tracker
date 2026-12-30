@@ -15,7 +15,7 @@ WiFi 7 XT et efficacité des règles non certifiées.
 - `NETTRACKER_BBOX_CA_FILE` : facultatif, autorités de certification locales approuvées.
 - `NETTRACKER_BBOX_ALLOW_HTTP=true` : accord explicite pour HTTP non chiffré.
 
-Jeton api.token obligatoire, même en loopback. Variables lues à la création de
+Aucun jeton de dashboard en local. Variables lues à la création de
 l'application : redémarrer après modification. Le chargeur `.env` actuel ne les
 injecte pas automatiquement dans os.environ. Les fournir au processus par un
 moyen local sûr, jamais dans Git, l'historique des commandes ou ce chat.

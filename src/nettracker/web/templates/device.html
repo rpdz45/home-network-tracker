@@ -41,8 +41,6 @@
 </form>
 </div>
 </section>
-{% elif device['merged_into'] is none %}
-<div class="notice" data-panel><p>Configurez un jeton API pour activer les modifications, même en local.</p></div>
 {% endif %}
 {% if identity_rows|default([]) %}{% include "network_identity.html" %}{% endif %}
 {% include "history.html" %}

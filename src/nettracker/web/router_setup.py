@@ -37,13 +37,7 @@ def install_router_setup(
 
     def session(request: Request) -> str:
         value = getattr(request.state, "browser_session_id", None)
-        if (
-            settings.api.token is None
-            or not settings.api.token.get_secret_value()
-            or request.headers.get("authorization") is not None
-            or not isinstance(value, str)
-            or not value
-        ):
+        if not isinstance(value, str):
             raise HTTPException(403, "Connectez-vous au dashboard avec une session navigateur")
         return value
 

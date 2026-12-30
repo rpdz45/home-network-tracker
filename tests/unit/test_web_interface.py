@@ -36,7 +36,7 @@ def make_client(tmp_path: Path, credential: str | None = None) -> TestClient:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "interface.db"),
-            "api": {"token": credential} if credential else {},
+            "api": {"token": credential, "require_login": True} if credential else {},
         }
     )
     with closing(connect(settings.database_path)) as conn:
@@ -46,7 +46,7 @@ def make_client(tmp_path: Path, credential: str | None = None) -> TestClient:
             repo.upsert_device(f"aa:bb:cc:dd:ee:0{index}", seen_at=NOW, hostname=f"host-{index}")
         for minutes, online in ((5, True), (10, False), (20, True), (40, False)):
             add_ping(conn, 1, NOW - timedelta(minutes=minutes), online)
-    return TestClient(create_app(settings, clock=lambda: NOW))
+    return TestClient(create_app(settings, clock=lambda: NOW), base_url="http://127.0.0.1")
 
 
 @pytest.mark.parametrize(

@@ -1,6 +1,6 @@
 # Sessions navigateur : raccordement au dashboard
 
-Sur cette branche, app.py installe browser_auth a la place des anciennes routes de connexion et utilise sa dependance sur le routeur protege. Le cookie ne contient plus le jeton partage : il contient un secret de session opaque. L'ancien cookie est refuse ; une nouvelle connexion est necessaire. Bearer reste accepte sans creer de session navigateur. Sans jeton configure, la lecture publique existante reste disponible. Aucun controle routeur n'est ajoute.
+Sur cette branche, app.py installe browser_auth a la place des anciennes routes de connexion et utilise sa dependance sur le routeur protege. Le cookie ne contient plus le jeton partage : il contient un secret de session opaque. L'ancien cookie est refuse ; une nouvelle connexion est necessaire. Bearer reste accepte sans creer de session navigateur. Sur loopback, sauf api.require_login = true, aucune connexion n'est demandee : une session interne au processus lie les formulaires. Aucun controle routeur n'est ajoute.
 
 La navigation affiche Se deconnecter uniquement lorsque la requete a ete authentifiee par une session navigateur. Ce lien ouvre GET /logout, qui demande confirmation sans revoquer la session. POST /logout exige un CSRF derive de cette session, la revoque puis supprime son cookie. Les autres navigateurs ne sont pas deconnectes.
 

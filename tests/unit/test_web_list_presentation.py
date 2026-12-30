@@ -99,7 +99,7 @@ def test_app_registers_date_filter_and_monitoring_context(tmp_path: Path) -> Non
         Repository(conn).upsert_device("00:11:22:33:44:55", seen_at=now)
     finally:
         conn.close()
-    with TestClient(create_app(settings, clock=lambda: now)) as client:
+    with TestClient(create_app(settings, clock=lambda: now), base_url="http://127.0.0.1") as client:
         response = client.get("/")
     assert response.status_code == 200
     assert "11:00 · 28/10/2026" in response.text
