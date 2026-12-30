@@ -5,9 +5,24 @@
 {% macro local_time(value) -%}
 <time title="Horodatage source : {{ value or 'absent' }}">{{ value|paris_datetime }}</time>
 {%- endmacro %}
-{% macro ping_state(online) -%}
+{% macro milliseconds(ms) -%}
+{% if ms < 1 %}moins de 1 ms{% elif ms < 10 %}{{ ('%.1f'|format(ms))|replace('.', ',')|replace(',0', '') }} ms{% else %}{{ ms|round|int }} ms{% endif %}
+{%- endmacro %}
+{% macro every(minutes) -%}
+toutes les {{ 'minutes' if minutes == 1 else minutes ~ ' minutes' }}
+{%- endmacro %}
+{# What the background measurements are doing; nothing here starts them. #}
+{% macro follow_summary(follow) -%}
+{% set texts = {'starting': ('Suivi : mesure en cours', 'Les premiers résultats arrivent.'), 'silent': ('Suivi : aucun appareil ne répond', 'Vérifiez la connexion de ce PC.'), 'unscanned': ('Suivi en attente', 'Lancez un scan pour mesurer ce réseau.'), 'disconnected': ('Suivi en attente', 'Aucun réseau local détecté.'), 'failed': ('Suivi : mesure impossible', 'Nouvel essai dans une minute.')} %}
+<p class="fresh{% if follow.paused or follow.status not in ['ok', 'starting'] %} warn{% endif %}" data-follow="{{ follow.finished_at.isoformat() if follow.finished_at else '' }}">
+{%- if follow.paused %}<b>Suivi en pause</b><span>Reprise depuis la page Réseau.</span>
+{%- elif follow.status == 'ok' %}<b>Suivi : {{ follow.replied }} sur {{ follow.measured }} {{ 'répondent' if follow.replied > 1 else 'répond' }} au ping</b><span>{{ (follow.finished_at.isoformat()|paris_datetime)[:5] }}, puis {{ every(follow.interval_minutes) }}</span>
+{%- else %}<b>{{ texts[follow.status][0] }}</b><span>{{ texts[follow.status][1] }}</span>{% endif -%}
+</p>
+{%- endmacro %}
+{% macro ping_state(online, ms=none) -%}
 {% if online is none %}<span class="ping na"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7"/></svg>Pas encore mesuré</span>
-{% elif online %}<span class="ping ok"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.75"/></svg>Réponse reçue</span>
+{% elif online %}<span class="ping ok"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.75"/></svg>{% if ms is not none %}{{ milliseconds(ms) }}<span class="vh">, réponse reçue</span>{% else %}Réponse reçue{% endif %}</span>
 {% else %}<span class="ping no"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.75"/></svg>Sans réponse</span>{% endif %}
 {%- endmacro %}
 {% macro validation(status) -%}

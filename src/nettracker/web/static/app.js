@@ -759,8 +759,8 @@
       if (event.key === "Escape" && open && !event.defaultPrevented) leave();
     });
 
-    const update = async (changed) => {
-      const page = await load("/");
+    const update = async (changed, page) => {
+      page ??= await load("/");
       const fresh = new Map($$("tr[data-id]", page).map((row) => [row.dataset.id, row]));
       const known = new Set();
       for (const row of rows()) {
@@ -781,8 +781,8 @@
           $("tbody", list).append(document.adoptNode(row));
           addCopy(row);
         }
-      const head = $(".fresh", page);
-      if (head) $("main > .head .fresh")?.replaceWith(document.adoptNode(head));
+      const head = $("main > .head .facts", page);
+      if (head) $("main > .head .facts")?.replaceWith(document.adoptNode(head));
       const axis = $("[data-axis]", list);
       const nextAxis = $("[data-axis]", page);
       if (axis && nextAxis) {
@@ -797,6 +797,19 @@
           cell.animate({ backgroundColor: ["#cfe3d9", "#cfe3d900"] }, { duration: 900, easing: "ease" }),
         );
     };
+    // Measurements arrive in the background: show them without a reload, and only when they changed.
+    const stamp = (root) => $("[data-follow]", root)?.outerHTML;
+    const poll = async () => {
+      if (document.hidden || stamp(document) === undefined) return;
+      try {
+        const page = await load("/");
+        if (stamp(page) !== stamp(document)) await update("", page);
+      } catch {
+        // The next attempt will tell; the page keeps the last known values.
+      }
+    };
+    setInterval(poll, 30000);
+    document.addEventListener("visibilitychange", poll);
     sync();
   };
 

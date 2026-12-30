@@ -5,6 +5,7 @@ import logging
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from ipaddress import IPv4Network
 from pathlib import Path
 
 import uvicorn
@@ -25,6 +26,7 @@ from nettracker.discovery.passive import read_neighbors
 from nettracker.discovery.strategy import discover_with_fallback
 from nettracker.discovery.vendor import parse_ma_l_csv
 from nettracker.errors import ConfigError, NetTrackerError
+from nettracker.monitor.follow import NetworkFollower
 from nettracker.monitor.service import monitor_once
 from nettracker.web.app import create_app
 
@@ -188,17 +190,25 @@ def _process_alerts(settings: Settings) -> int:
     return 0
 
 
-def _serve(settings: Settings) -> int:
+def _serve(settings: Settings, scope: tuple[IPv4Network, ...] = ()) -> int:
     if not settings.database_path.is_file():
         raise ConfigError("database not found: run 'nettracker init-db' first")
     if settings.api.host not in LOOPBACK_HOSTS:
         logger.warning("dashboard is exposed beyond loopback over plain HTTP (token required)")
-    uvicorn.run(
-        create_app(settings),
-        host=settings.api.host,
-        port=settings.api.port,
-        log_level=settings.log_level.lower(),
-    )
+    follower = NetworkFollower(settings, scope=scope) if settings.monitor.follow_network else None
+    app = create_app(settings, follower=follower)
+    if follower is not None:
+        follower.start()
+    try:
+        uvicorn.run(
+            app,
+            host=settings.api.host,
+            port=settings.api.port,
+            log_level=settings.log_level.lower(),
+        )
+    finally:
+        if follower is not None:
+            follower.stop()
     return 0
 
 
@@ -367,7 +377,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "process-alerts":
             return _process_alerts(settings)
         if args.command == "serve":
-            return _serve(with_detected_scope(settings, required=False))
+            configured = tuple(settings.allowed_subnets)
+            return _serve(with_detected_scope(settings, required=False), configured)
         if args.command == "prune-history":
             return _prune_history(settings, args.apply)
         if args.command == "monitor-once":

@@ -50,11 +50,11 @@ nettracker init-db --config config.toml
 nettracker serve --config config.toml
 ```
 
-Le dashboard écoute par défaut sur http://127.0.0.1:8080. Ouvrir une page ne lance ni découverte ni ping. La page Réseau permet de lancer un scan ; les autres données viennent des commandes séparées. Recharger la page pour voir les nouvelles données.
+Le dashboard écoute par défaut sur http://127.0.0.1:8080. Ouvrir une page ne lance ni découverte ni ping. La page Réseau permet de lancer un scan. Ensuite, tant que serve tourne, les appareils trouvés sont mesurés par ping toutes les 5 minutes et la liste se met à jour seule. Ce suivi se met en pause depuis la page Réseau et se désactive avec monitor.follow_network = false.
 
 Sur cet ordinateur, l’application s’ouvre sans connexion et toutes les actions sont disponibles, même si un jeton existe dans .env. Un jeton long et aléatoire (NETTRACKER_API_TOKEN dans .env) et une connexion ne sont exigés que si host n’est pas une adresse loopback, ou avec require_login = true, à activer derrière un proxy. HTTP reste en clair : réseau de confiance seulement ou proxy TLS géré par le propriétaire.
 
-Le fichier de configuration se choisit avec --config ou NETTRACKER_CONFIG. Pour le jeton, le chemin de base et le niveau de log : environnement, puis .env, puis config.toml. Défauts prudents : découverte passive, suivi désactivé, alertes dry-run, API sur loopback.
+Le fichier de configuration se choisit avec --config ou NETTRACKER_CONFIG. Pour le jeton, le chemin de base et le niveau de log : environnement, puis .env, puis config.toml. Défauts prudents : découverte passive, suivi limité au dernier réseau scanné, alertes dry-run, API sur loopback.
 
 ## Appareils et historique
 

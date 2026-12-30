@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "device_information.html" import collection_summary, collection_notes, information_guide %}
-{% from "presentation.html" import counted, ping_state, validation, device_types_fr %}
+{% from "presentation.html" import counted, every, follow_summary, ping_state, validation, device_types_fr %}
 {% from "icons.html" import icon %}
 {% set section = 'devices' %}
 {% block title %}Appareils · Home Network Tracker{% endblock %}
@@ -9,7 +9,10 @@
 {% set lane_map = lanes.by_device if lanes else {} %}
 <div class="head">
 <h1>Appareils</h1>
+<div class="facts">
 {{ collection_summary(health) }}
+{% if follow|default(none) %}{{ follow_summary(follow) }}{% endif %}
+</div>
 <a class="btn" href="/scan">Scanner le réseau</a>
 </div>
 <div class="work" id="work">
@@ -53,7 +56,7 @@
 {% if fing %}<span class="sub">Selon Fing, non vérifié : {{ [d['fing_manufacturer']|default(none), d['fing_model']|default(none)]|select|join(' ') or 'modèle non identifié' }}</span>{% endif %}</span></div></td>
 <td class="c-addr">{% if d['ip'] %}<code data-copy>{{ d['ip'] }}</code>{% else %}<span class="muted">IP non renseignée</span>{% endif %}<span class="sub"><code data-copy>{{ d['mac'] }}</code>{% if d['is_randomized_mac'] %} <span aria-hidden="true">locale</span><span class="vh">Adresse MAC locale (privée possible), ce n'est pas un signe d'intrusion.</span>{% endif %}</span></td>
 <td class="c-lane">{% if lane %}<svg class="lane" data-codes="{{ lane.codes }}" viewBox="0 0 96 20" preserveAspectRatio="none" role="img" aria-label="{{ counted(lane.replies, 'réponse') }} sur {{ counted(lane.count, 'mesure') }} en 24 heures"><path class="ok" d="{{ lane.reply_path }}"/><path class="no" d="{{ lane.no_reply_path }}"/></svg>{% else %}<span class="muted">Aucune mesure</span>{% endif %}</td>
-<td class="c-ping">{{ ping_state(d['ping_online']) }}</td>
+<td class="c-ping">{{ ping_state(d['ping_online'], d['ping_ms']|default(none)) }}{% if d['ping_at']|default(none) %}<span class="sub">{{ d['ping_at']|paris_datetime }}</span>{% endif %}</td>
 <td class="c-seen"><time>{{ d['last_seen']|paris_datetime }}</time></td>
 <td class="c-valid">{{ validation(d['status']) }}</td>
 </tr>
@@ -83,7 +86,8 @@
 <div class="sec-h"><h2 id="reading-title">Lire cette liste</h2><p>Une découverte enregistrée n'est pas une présence actuelle.</p></div>
 <div class="sec-b prose">
 {{ collection_notes(health) }}
-<p>Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}. La configuration ne prouve pas que la boucle de suivi fonctionne actuellement.</p>
+{% if follow|default(none) %}<p>Tant que l'application est ouverte, les appareils du dernier réseau scanné sont mesurés {{ every(follow.interval_minutes) }}. Sur un autre réseau, rien n'est envoyé avant un scan.</p>
+{% else %}<p>Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}. La configuration ne prouve pas que la boucle de suivi fonctionne actuellement.</p>{% endif %}
 <p>Les résultats ICMP sont historiques. Une absence de réponse ne prouve pas une déconnexion, et une réponse ne prouve pas l'identité d'un appareil.</p>
 <p>Jusqu'à 500 appareils sont affichés, heures de Paris. Les compteurs portent sur cette liste, pas sur un inventaire exhaustif du réseau. Le nom, la marque et le modèle selon Fing proviennent uniquement de rapports déjà enregistrés, déclarations historiques non vérifiées indépendamment.</p>
 {{ information_guide() }}

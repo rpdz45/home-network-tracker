@@ -60,6 +60,7 @@ main { max-width: 1440px; margin: 0 auto; padding: 32px var(--gutter) 96px; }
 main.narrow { display: grid; gap: 16px; max-width: 464px; margin-top: 48px; }
 .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 32px; flex-wrap: wrap; margin-bottom: 24px; }
 .fresh { display: flex; flex-wrap: wrap; gap: 0 12px; font-size: 13px; }
+.facts { display: grid; gap: 2px; }
 .fresh b { font-weight: 500; }
 .fresh span { color: var(--muted); }
 .lede { max-width: 68ch; color: var(--muted); margin: -16px 0 32px; }

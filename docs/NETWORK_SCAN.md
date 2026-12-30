@@ -36,7 +36,39 @@ un réseau qui n'est pas le tien, ne les lance pas. `--detect-only` permet de v�
 Le suivi par ping, `scan-once`, ARP brut et nmap utilisent aussi le réseau détecté si
 `allowed_subnets` est absent de `config.toml`. Si la ligne est présente, elle reste
 prioritaire pour eux ; la retirer pour suivre le réseau détecté. `serve` et la boucle
-de suivi lisent ce réglage au démarrage : les redémarrer après un changement de réseau.
+de suivi lisent ce réglage au démarrage. Le suivi intégré au dashboard, lui, relit le
+réseau à chaque passage.
+
+## Suivi des temps de réponse
+
+Après un scan, `serve` envoie quelques pings à chaque appareil trouvé, puis recommence
+toutes les 5 minutes tant que l'application est ouverte. La liste, la carte et les
+fiches se remplissent seules.
+
+- Rien n'est envoyé avant un scan du réseau auquel l'ordinateur est relié. Le réseau
+  est reconnu par la MAC de sa box : une même plage d'adresses ailleurs ne suffit pas.
+- La MAC qui détient l'adresse est relue dans le cache du système après les pings. Si
+  c'est celle d'un autre appareil, la mesure est écartée.
+- Si aucun autre appareil ne répond, rien n'est enregistré : la connexion de ce PC est
+  peut-être en cause.
+- Un nouvel appareil, ou une adresse qui a changé, n'est suivi qu'après un nouveau scan.
+- Les appareils classés « ignoré » ne sont pas mesurés.
+
+**Réseau** contient un bouton de pause, valable jusqu'au redémarrage. Pour couper le
+suivi durablement ou changer son rythme :
+
+```toml
+[monitor]
+follow_network = false
+interval_seconds = 300
+```
+
+« Sans réponse » ne veut pas dire éteint : beaucoup de téléphones et de PC Windows
+ignorent les pings.
+
+L'historique n'est pas effacé automatiquement. Pour 70 appareils suivis en continu,
+compter environ 100 Mo par mois. `nettracker prune-history` supprime les anciennes
+mesures, avec `retention.enabled = true` et `--apply`.
 
 ## Ce qui est envoyé
 
@@ -48,6 +80,7 @@ de suivi lisent ce réglage au démarrage : les redémarrer après un changement
 | WS-Discovery | Recherche au même groupe | Caméras ONVIF, imprimantes, PC Windows |
 | NetBIOS | Une question par appareil trouvé | Nom des PC Windows et serveurs Samba |
 | DNS inverse | Questions à la passerelle seulement | Noms appris par la box |
+| Temps de réponse | 3 pings par appareil trouvé, puis toutes les 5 minutes | Réponse, délai et perte |
 | Fabricant | Rien | Début de la MAC, liste IEEE locale ou liste fournie avec Scapy |
 
 L'appareil doit répondre à la résolution d'adresse même quand son pare-feu bloque

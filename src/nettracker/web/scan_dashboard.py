@@ -22,6 +22,7 @@ from nettracker.discovery.network import (
     NetworkDetectionError,
     detect_network,
 )
+from nettracker.monitor.follow import FollowState, NetworkFollower
 from nettracker.web import queries
 from nettracker.web.browser_auth import _form, _matches
 
@@ -33,6 +34,7 @@ STEPS = (
     ("identify", "Lecture de ce qu'ils annoncent"),
     ("save", "Enregistrement"),
 )
+MEASURE_STEP = ("measure", "Mesure des temps de réponse")
 
 Detector = Callable[[], DetectedNetwork]
 
@@ -44,6 +46,7 @@ class JobState:
     running: bool = False
     failed: bool = False
     report: ScanReport | None = None
+    measured: FollowState | None = None
     started: float = 0.0
     finished_at: datetime | None = None
 
@@ -51,9 +54,12 @@ class JobState:
 class ScanJob:
     """At most one scan at a time, in one background thread of this process."""
 
-    def __init__(self, settings: Settings, probes: Probes | None) -> None:
+    def __init__(
+        self, settings: Settings, probes: Probes | None, follower: NetworkFollower | None = None
+    ) -> None:
         self._settings = settings
         self._probes = probes
+        self._follower = follower
         self._lock = Lock()
         self._state = JobState()
         self._ended = float("-inf")
@@ -78,6 +84,7 @@ class ScanJob:
 
     def _run(self, network: DetectedNetwork) -> None:
         report: ScanReport | None = None
+        measured: FollowState | None = None
         try:
             conn = connect(self._settings.database_path)
             try:
@@ -90,6 +97,9 @@ class ScanJob:
                 )
             finally:
                 conn.close()
+            if self._follower is not None and not self._follower.state.paused:
+                self._progress(MEASURE_STEP[0])
+                measured = self._follower.measure()
         except Exception as exc:
             # The thread must always publish an end state, or the page would wait forever.
             logger.warning("dashboard scan failed: %s", type(exc).__name__)
@@ -100,6 +110,7 @@ class ScanJob:
                     network,
                     failed=report is None,
                     report=report,
+                    measured=measured,
                     finished_at=datetime.now(UTC),
                 )
 
@@ -111,9 +122,10 @@ def install_scan(
     *,
     detect: Detector = detect_network,
     probes: Probes | None = None,
+    follower: NetworkFollower | None = None,
 ) -> None:
     key = secrets.token_bytes(32)
-    job = ScanJob(settings, probes)
+    job = ScanJob(settings, probes, follower)
 
     def session(request: Request) -> str | None:
         value = getattr(request.state, "browser_session_id", None)
@@ -133,6 +145,8 @@ def install_scan(
             except NetworkDetectionError as exc:
                 problem = "vpn" if "VPN" in str(exc) else "none"
         session_id = session(request)
+        follow = None if follower is None else follower.state
+        steps = STEPS if follow is None or follow.paused else (*STEPS, MEASURE_STEP)
         return templates.TemplateResponse(
             request,
             "scan.html",
@@ -140,9 +154,10 @@ def install_scan(
                 "network": network,
                 "problem": problem,
                 "state": state,
-                "steps": STEPS,
+                "steps": steps,
+                "follow": follow,
                 "current": next(
-                    (index for index, step in enumerate(STEPS) if step[0] == state.step), 0
+                    (index for index, step in enumerate(steps) if step[0] == state.step), 0
                 ),
                 "can_run": session_id is not None,
                 "csrf": csrf(session_id) if session_id else "",
@@ -165,4 +180,17 @@ def install_scan(
             raise HTTPException(409, "Aucun réseau local n'est détecté") from None
         await run_in_threadpool(lambda: queries.open_readonly(settings.database_path).close())
         job.start(network)
+        return RedirectResponse(PREFIX, status_code=303)
+
+    @protected.post(PREFIX + "/suivi")
+    async def follow(request: Request) -> Response:
+        session_id = session(request)
+        if session_id is None or follower is None:
+            raise HTTPException(403, "Le suivi se règle depuis un navigateur connecté")
+        form = await _form(request, {"csrf", "action"})
+        if not _matches(csrf(session_id), form["csrf"]):
+            raise HTTPException(403, "Protection CSRF invalide")
+        if form["action"] not in ("pause", "resume"):
+            raise HTTPException(422, "Action inconnue")
+        follower.pause(form["action"] == "pause")
         return RedirectResponse(PREFIX, status_code=303)

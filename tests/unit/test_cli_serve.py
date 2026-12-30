@@ -7,6 +7,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from nettracker.cli import main
+from nettracker.monitor.follow import NetworkFollower
 
 BASE = 'allowed_subnets = ["192.168.1.0/24"]\ndatabase_path = "serve-test.db"\n'
 
@@ -14,6 +15,7 @@ BASE = 'allowed_subnets = ["192.168.1.0/24"]\ndatabase_path = "serve-test.db"\n'
 @pytest.fixture(autouse=True)
 def isolated_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(NetworkFollower, "start", lambda self: None)
     for name in ("NETTRACKER_CONFIG", "NETTRACKER_API_TOKEN", "NETTRACKER_DATABASE_PATH"):
         monkeypatch.delenv(name, raising=False)
     return tmp_path

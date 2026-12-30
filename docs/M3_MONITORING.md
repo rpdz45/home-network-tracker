@@ -1,5 +1,9 @@
 # M3 : premier cycle de suivi ICMP
 
+> Ce document décrit la commande séparée `monitor-once`. Le dashboard mesure désormais
+> lui-même le dernier réseau scanné : voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
+> `monitor.enabled` ne concerne que les commandes séparées.
+
 ## Architecte — périmètre et décision
 
 Ce lot ajoute **un cycle unique explicite**, pas un service périodique. Le jalon M3

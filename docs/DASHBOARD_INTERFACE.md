@@ -4,7 +4,10 @@
 
 - La couleur signale une exception ou un état mesuré ; elle ne décore pas.
 - Ouvrir une page ne lance ni scan ni ping. Seul le bouton de la page **Réseau**
-  lance un scan, voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
+  lance un scan, qui active le suivi des temps de réponse sur ce réseau, voir
+  [NETWORK_SCAN.md](NETWORK_SCAN.md).
+- Une ligne sous le titre dit ce que fait le suivi. La liste se met à jour seule après
+  chaque mesure, sans perdre la recherche, les filtres ni la fiche ouverte.
 - Une découverte n'est pas une présence, et une absence de réponse au ping
   n'est pas une déconnexion. « Reconnu » est un classement personnel.
 - Les dates sont affichées en heure de Paris.

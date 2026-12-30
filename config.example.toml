@@ -28,7 +28,12 @@ nmap_fallback = false
 nmap_timeout_seconds = 30
 
 [monitor]
-# Active ICMP requires this AND --enable-monitoring; no periodic runner yet.
+# While the dashboard runs, ping the devices of the last scanned network and no other.
+# It can also be paused from the network page.
+follow_network = true
+# Seconds between two rounds of measurements (60 to 3600).
+interval_seconds = 300
+# Separate monitoring commands only: they require this AND --enable-monitoring.
 enabled = false
 packets = 3
 # Per attempt; process hard deadline adds 0.5 seconds for cleanup.

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "presentation.html" import counted %}
+{% from "presentation.html" import counted, every, follow_summary %}
 {% from "icons.html" import icon %}
 {% set section = 'scan' %}
 {% block title %}Réseau · Home Network Tracker{% endblock %}
@@ -9,7 +9,7 @@
 <div data-scan{% if state.running %} data-running{% endif %}>
 {% if state.failed %}<p role="alert" class="notice bad">Le scan s'est interrompu avant la fin. Vérifiez la connexion de ce PC, puis relancez-le.</p>{% endif %}
 {% if state.report %}
-<div class="notice good" role="status"><p><b>{{ counted(state.report.devices, 'appareil') }} trouvé{{ 's' if state.report.devices > 1 else '' }}</b>, dont {{ state.report.new_devices }} jamais vu{{ 's' if state.report.new_devices > 1 else '' }}. {{ state.report.identified }} {{ 'ont donné' if state.report.identified > 1 else 'a donné' }} des détails sur {{ 'eux-mêmes' if state.report.identified > 1 else 'lui-même' }}. <a href="/">Voir&nbsp;les&nbsp;appareils</a></p>
+<div class="notice good" role="status"><p><b>{{ counted(state.report.devices, 'appareil') }} trouvé{{ 's' if state.report.devices > 1 else '' }}</b>, dont {{ state.report.new_devices }} jamais vu{{ 's' if state.report.new_devices > 1 else '' }}. {{ state.report.identified }} {{ 'ont donné' if state.report.identified > 1 else 'a donné' }} des détails sur {{ 'eux-mêmes' if state.report.identified > 1 else 'lui-même' }}. {% if state.measured and state.measured.status == 'ok' %}{{ state.measured.replied }} {{ 'répondent' if state.measured.replied > 1 else 'répond' }} au ping. {% endif %}<a href="/">Voir&nbsp;les&nbsp;appareils</a></p>
 {% if state.report.failed_sources %}<p class="note">Sources indisponibles pendant ce scan : {{ state.report.failed_sources|join(', ') }}.</p>{% endif %}</div>
 {% endif %}
 <section class="sec" aria-labelledby="network-title">
@@ -25,7 +25,7 @@
 <ol class="steps" aria-label="Avancement du scan">
 {% for step in steps %}<li data-state="{{ 'done' if loop.index0 < current else 'now' if loop.index0 == current else 'wait' }}"{% if loop.index0 == current %} aria-current="step"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m5.2 8.2 2 2 3.6-4"/></svg>{{ step[1] }}</li>
 {% endfor %}</ol>
-<p class="note">Environ 20 secondes. Vous pouvez quitter cette page, le scan continue. <a href="/scan">Actualiser</a></p>
+<p class="note">{% if steps|length > 3 %}Moins d'une minute en général{% else %}Environ 20 secondes{% endif %}. Vous pouvez quitter cette page, le scan continue. <a href="/scan">Actualiser</a></p>
 {% elif can_run %}
 <form class="form" method="post" action="/scan">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -42,6 +42,22 @@
 {% endif %}
 </div>
 </section>
+{% if follow|default(none) %}
+<section class="sec" aria-labelledby="follow-title">
+<div class="sec-h"><h2 id="follow-title">Suivi des temps de réponse</h2><p>Actif tant que l'application est ouverte.</p></div>
+<div class="sec-b">
+{% if not state.running or follow.paused or follow.status == 'ok' %}{{ follow_summary(follow) }}{% endif %}
+<p>Après un scan, chaque appareil trouvé reçoit quelques pings {{ every(follow.interval_minutes) }}. Sur un autre réseau, rien n'est envoyé avant un nouveau scan.</p>
+{% if can_run %}
+<form class="form" method="post" action="/scan/suivi">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="action" value="{{ 'resume' if follow.paused else 'pause' }}">
+<div class="acts"><button type="submit">{{ 'Reprendre le suivi' if follow.paused else 'Mettre en pause' }}</button></div>
+</form>
+{% endif %}
+</div>
+</section>
+{% endif %}
 </div>
 <section class="sec" aria-labelledby="method-title">
 <div class="sec-h"><h2 id="method-title">Ce que fait le scan</h2><p>Aucun mot de passe de box, aucun port scanné, rien hors du réseau local.</p></div>
@@ -58,9 +74,10 @@
 <div class="sec-h"><h2 id="limits-title">Ce qui peut manquer</h2></div>
 <div class="sec-b prose">
 <p>Un appareil en veille, sur le Wi-Fi invité ou isolé par la box peut ne pas apparaître. Relancer le scan plus tard complète la liste.</p>
+<p>Beaucoup de téléphones et de PC Windows ignorent les pings : « Sans réponse » ne veut pas dire éteint.</p>
 <p>Certains appareils n'annoncent aucun modèle. Les téléphones utilisent souvent une adresse MAC privée, sans fabricant identifiable.</p>
 <p>Ces informations sont déclarées par les appareils et ne sont pas vérifiées. Votre nom personnalisé reste toujours prioritaire.</p>
-{% if network and not monitored %}<p>Le suivi par ping ne couvre pas cette plage. Redémarrez l'outil pour suivre le réseau détecté. Si <code>config.toml</code> contient une ligne <code>allowed_subnets</code>, retirez-la d'abord.</p>{% endif %}
+{% if network and not monitored and not follow|default(none) %}<p>Le suivi par ping ne couvre pas cette plage. Redémarrez l'outil pour suivre le réseau détecté. Si <code>config.toml</code> contient une ligne <code>allowed_subnets</code>, retirez-la d'abord.</p>{% endif %}
 </div>
 </section>
 {% endblock %}

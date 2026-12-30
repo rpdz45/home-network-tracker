@@ -57,9 +57,12 @@ class ScanSettings(_Model):
 
 
 class MonitorSettings(_Model):
-    """Monitoring is off until config and CLI both authorize probes."""
+    """Ping settings. ``enabled`` only authorizes the separate monitoring commands."""
 
     enabled: bool = False
+    # The dashboard measures the last scanned network by itself while it is open.
+    follow_network: bool = True
+    interval_seconds: int = Field(default=300, ge=60, le=3600)
     packets: int = Field(default=3, ge=1, le=5)
     timeout_seconds: float = Field(default=1.0, ge=0.1, le=5.0, allow_inf_nan=False)
     max_observation_age_seconds: int = Field(default=1800, ge=60, le=86_400)

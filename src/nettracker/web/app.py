@@ -31,6 +31,7 @@ from nettracker.db.network_identity import (
 from nettracker.discovery.autoscan import Probes
 from nettracker.discovery.network import detect_network
 from nettracker.errors import NetTrackerError
+from nettracker.monitor.follow import NetworkFollower
 from nettracker.routers.control_guards import ControlGuards
 from nettracker.web import queries
 from nettracker.web.assets import SECURITY_HEADERS as SECURITY_HEADERS
@@ -125,6 +126,7 @@ def create_app(
     livebox_control_enabled: bool = False,
     network_detector: Detector = detect_network,
     scan_probes: Probes | None = None,
+    follower: NetworkFollower | None = None,
 ) -> FastAPI:
     """Build the dashboard; Livebox control needs explicit server-side injection.
 
@@ -216,6 +218,7 @@ def create_app(
             "health_label": label,
             "health_class": css,
             "monitoring_enabled": settings.monitor.enabled,
+            "follow": None if follower is None else follower.state,
         }
         return templates.TemplateResponse(request, "devices.html", context)
 
@@ -277,7 +280,14 @@ def create_app(
             events = queries.recent_events(conn)
         return templates.TemplateResponse(request, "events.html", {"events": events})
 
-    install_scan(protected, settings, templates, detect=network_detector, probes=scan_probes)
+    install_scan(
+        protected,
+        settings,
+        templates,
+        detect=network_detector,
+        probes=scan_probes,
+        follower=follower,
+    )
     install_router_dashboard(protected, settings, templates)
     app.include_router(protected)
     return app

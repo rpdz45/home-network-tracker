@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
+from threading import Lock
 from typing import Any
 
 from nettracker.config import MIN_PREFIX_LENGTH, RFC1918_NETWORKS, Settings
@@ -11,6 +12,7 @@ from nettracker.errors import NetTrackerError
 
 SCAN_PREFIX = 24
 _MASK_ALL = 0xFFFFFFFF
+_ROUTES_LOCK = Lock()  # Scapy refreshes one shared table; pages and measurements both read it.
 # A tunnel is never the home network, even when it owns the preferred default route. Hyper-V
 # adapters are kept: an external virtual switch legitimately carries the physical LAN.
 _VIRTUAL = (
@@ -62,10 +64,12 @@ def read_routes() -> list[Route]:
         import scapy.route
         from scapy.config import conf
 
-        conf.ifaces.reload()
-        conf.route.resync()
+        with _ROUTES_LOCK:
+            conf.ifaces.reload()
+            conf.route.resync()
+            table = list(conf.route.routes)
         routes: list[Route] = []
-        for destination, mask, gateway, name, address, metric in conf.route.routes:
+        for destination, mask, gateway, name, address, metric in table:
             card: Any = conf.ifaces.get(name)
             if card is None:
                 try:
