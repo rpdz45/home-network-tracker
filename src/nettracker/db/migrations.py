@@ -6,6 +6,7 @@ versions are recorded in ``schema_version``. Never edit a released migration: ad
 
 import sqlite3
 
+from nettracker.db.network_identity import NETWORK_IDENTITY_EXTENSION, NETWORK_IDENTITY_V4
 from nettracker.errors import DatabaseError
 
 _V1: tuple[str, ...] = (
@@ -112,7 +113,11 @@ _V4: tuple[str, ...] = (
     "ALTER TABLE scans ADD COLUMN degraded INTEGER NOT NULL DEFAULT 0 CHECK (degraded IN (0, 1))",
 )
 
-MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1, _V2, _V3, _V4)
+# The constant is named after the original proposal, not after its installed version.
+_V5: tuple[str, ...] = NETWORK_IDENTITY_V4
+_V6: tuple[str, ...] = NETWORK_IDENTITY_EXTENSION
+
+MIGRATIONS: tuple[tuple[str, ...], ...] = (_V1, _V2, _V3, _V4, _V5, _V6)
 LATEST_VERSION = len(MIGRATIONS)
 
 

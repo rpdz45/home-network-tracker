@@ -3,7 +3,8 @@
 ## Principes
 
 - La couleur signale une exception ou un état mesuré ; elle ne décore pas.
-- Aucune page ne lance de scan, de ping ou de rafraîchissement automatique.
+- Ouvrir une page ne lance ni scan ni ping. Seul le bouton de la page **Réseau**
+  lance un scan, voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
 - Une découverte n'est pas une présence, et une absence de réponse au ping
   n'est pas une déconnexion. « Reconnu » est un classement personnel.
 - Les dates sont affichées en heure de Paris.
@@ -33,6 +34,13 @@ filtre et tri sont conservés dans l'adresse de la page.
 À partir de 1320 px de large, un clic ouvre la fiche à côté de la liste. En
 dessous, il ouvre la page complète. Le nom et le type se modifient dans le
 panneau ; une saisie non enregistrée déclenche un avertissement avant fermeture.
+
+## Réseau et annonces des appareils
+
+La page **Réseau** montre le réseau détecté et suit les étapes du scan en cours.
+Le panneau et la fiche affichent « Ce que l'appareil annonce » avec la source de
+chaque valeur. Le type suggéré choisit l'icône tant qu'aucun type n'est
+enregistré ; il n'est jamais présélectionné.
 
 ## Clavier
 

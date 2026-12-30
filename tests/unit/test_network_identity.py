@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from nettracker.db.network_identity import (
+    NETWORK_IDENTITY_EXTENSION,
     NETWORK_IDENTITY_V4,
     IdentityField,
     IdentityObservation,
@@ -31,17 +32,19 @@ def conn() -> Iterator[sqlite3.Connection]:
     connection.execute("PRAGMA foreign_keys=ON")
     connection.execute(
         "CREATE TABLE devices (id INTEGER PRIMARY KEY, mac TEXT, merged_into INTEGER, "
-        "status TEXT, alias TEXT, hostname TEXT)"
+        "status TEXT, alias TEXT, hostname TEXT, last_seen TEXT DEFAULT '2026')"
     )
     connection.execute(
         "CREATE TABLE sightings (id INTEGER PRIMARY KEY, device_id INTEGER, "
         "ip TEXT, source TEXT, seen_at TEXT)"
     )
     connection.execute(
-        "INSERT INTO devices VALUES (1, ?, NULL, 'known', 'Mon PC', 'ancien')", (MAC,)
+        "INSERT INTO devices (id, mac, merged_into, status, alias, hostname) "
+        "VALUES (1, ?, NULL, 'known', 'Mon PC', 'ancien')",
+        (MAC,),
     )
     connection.execute("INSERT INTO sightings VALUES (1, 1, ?, 'discovery', '2026')", (IP,))
-    for statement in NETWORK_IDENTITY_V4:
+    for statement in (*NETWORK_IDENTITY_V4, *NETWORK_IDENTITY_EXTENSION):
         connection.execute(statement)
     yield connection
     connection.close()
@@ -196,7 +199,10 @@ def test_persistence_after_reopening(conn: sqlite3.Connection, tmp_path: Path) -
 
 
 def test_ambiguous_ip_is_refused(conn: sqlite3.Connection) -> None:
-    conn.execute("INSERT INTO devices VALUES (2, '02:00:00:00:00:22', NULL, 'known', '', '')")
+    conn.execute(
+        "INSERT INTO devices (id, mac, merged_into, status, alias, hostname) "
+        "VALUES (2, '02:00:00:00:00:22', NULL, 'known', '', '')"
+    )
     conn.execute("INSERT INTO sightings VALUES (2, 2, ?, 'discovery', '2026')", (IP,))
     with pytest.raises(ValueError, match="ambiguous"):
         save(conn)

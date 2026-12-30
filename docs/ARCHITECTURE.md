@@ -25,7 +25,7 @@ Conception initiale M0, complétée par les décisions M2 et le premier lot M3 c
 +--------------+
 ```
 
-Le collecteur et l'API sont deux processus logiques qui ne communiquent que par la base SQLite. L'API ne scanne jamais.
+Le collecteur et l'API sont deux processus logiques qui ne communiquent que par la base SQLite. L'API ne scanne qu'une fois le scan demandé et confirmé depuis la page **Réseau** (ADR-007).
 
 ## 2. Composants
 
@@ -120,7 +120,7 @@ Le schéma définitif est fixé et testé en M1.
 
 Avant toute émission de paquet, une fonction unique vérifie la cible :
 
-- la cible appartient à l'un des `allowed_subnets` ;
+- la cible appartient à l'un des `allowed_subnets`, ou au réseau détecté et confirmé pour le scan de la page **Réseau** ;
 - la cible est une adresse privée (RFC 1918) ;
 - sinon, le scan est refusé, une ligne `scans` avec `status = 'denied'` est écrite, et rien n'est émis.
 
@@ -134,6 +134,7 @@ Toute interface réseau (scapy, nmap, ping) passe par cette vérification et est
 - **ADR-004 Config TOML + variables d'environnement** : `tomllib` est dans la bibliothèque standard ; les secrets ne vivent que dans `.env`.
 - **ADR-005 Interfaces remplacables** : tout accès réseau est derrière une interface, pour tester sans réseau réel.
 - **ADR-006 Un collecteur, une API** : ils ne partagent que la base. L'API écoute sur `127.0.0.1` par défaut.
+- **ADR-007 Scan sans configuration** : `discovery/network.py` détecte le réseau privé attaché, `discovery/autoscan.py` le parcourt et identifie ses appareils sans privilèges. La confirmation du propriétaire, liée à la plage et à la MAC de la passerelle (`approved_networks`), tient lieu de `allowed_subnets` pour ce scan seulement. La migration V5 crée `network_identity_observations`, V6 étend ses champs et ses sources. Voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
 
 ## 7. Ajouts retenus pour la v0.1
 

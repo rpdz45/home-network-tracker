@@ -3,14 +3,16 @@
 {% from "device_information.html" import mac_note, information_guide %}
 {% from "icons.html" import icon %}
 {% set section = 'devices' %}
-{% block title %}{{ device['alias'] or device['hostname'] or ('Appareil n°' ~ device['id']) }} · Home Network Tracker{% endblock %}
+{% set told = identity|default({}) %}
+{% set name = device['alias'] or told.get('friendly_name') or device['hostname'] or ('Appareil n°' ~ device['id']) %}
+{% block title %}{{ name }} · Home Network Tracker{% endblock %}
 {% block content %}
 {% set review = device['status'] in ['unknown', 'to_confirm'] %}
 {% set fing = device['fing_source'] is defined and device['fing_source'] %}
 <p class="crumb"><a href="/">Appareils</a></p>
 <div class="head" data-panel>
-<h1>{{ device['alias'] or device['hostname'] or ('Appareil n°' ~ device['id']) }}</h1>
-<p class="facts">{{ device_types_fr.get(device['device_type'], 'Type non renseigné') }}, {{ validation(device['status']) }}</p>
+<h1>{{ name }}</h1>
+<p class="facts">{% if not device['device_type'] and told.get('device_type') %}{{ device_types_fr.get(told.get('device_type'), 'Autre') }} d'après ses annonces{% else %}{{ device_types_fr.get(device['device_type'], 'Type non renseigné') }}{% endif %}, {{ validation(device['status']) }}</p>
 </div>
 {% if can_edit %}
 <section class="sec" aria-labelledby="edit-title" data-panel>
@@ -20,7 +22,7 @@
 <form class="form row" method="post" action="/devices/{{ device['id'] }}/edit" data-edit>
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <label class="field"><span>Nom personnalisé</span>
-<input id="alias" name="alias" maxlength="120" value="{{ device['alias'] or '' }}" placeholder="{{ device['hostname'] or '' }}" autocomplete="off"></label>
+<input id="alias" name="alias" maxlength="120" value="{{ device['alias'] or '' }}" placeholder="{{ told.get('friendly_name') or device['hostname'] or '' }}" autocomplete="off"></label>
 <label class="field"><span>Type</span>
 <select id="device-type" name="device_type">
 <option value="">Non renseigné</option>
@@ -42,6 +44,7 @@
 {% elif device['merged_into'] is none %}
 <div class="notice" data-panel><p>Configurez un jeton API pour activer les modifications, même en local.</p></div>
 {% endif %}
+{% if identity_rows|default([]) %}{% include "network_identity.html" %}{% endif %}
 {% include "history.html" %}
 <section class="sec" aria-labelledby="identity-title" data-panel>
 <div class="sec-h"><h2 id="identity-title">Identité</h2>
@@ -58,6 +61,7 @@
 </dl>
 </div>
 </section>
+{% if not identity_rows|default([]) %}{% include "network_identity.html" %}{% endif %}
 {% if fing %}
 <section class="sec" aria-labelledby="fing-report-title" data-panel>
 <div class="sec-h"><h2 id="fing-report-title">Identification Fing enregistrée</h2>

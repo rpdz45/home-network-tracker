@@ -22,6 +22,13 @@ from nettracker.config import Settings
 from nettracker.db import Repository, connect
 from nettracker.db.device_edits import DEVICE_TYPES, mark_known, update_identity
 from nettracker.db.health import CollectorHealth, collector_health
+from nettracker.db.network_identity import (
+    current_observations,
+    describe,
+    identity_summaries,
+)
+from nettracker.discovery.autoscan import Probes
+from nettracker.discovery.network import detect_network
 from nettracker.errors import NetTrackerError
 from nettracker.routers.control_guards import ControlGuards
 from nettracker.web import queries
@@ -30,8 +37,10 @@ from nettracker.web.assets import headers_for, install_static_files
 from nettracker.web.browser_auth import COOKIE_NAME as COOKIE_NAME
 from nettracker.web.browser_auth import install_browser_auth
 from nettracker.web.formatting import paris_datetime
+from nettracker.web.identity_view import identity_rows
 from nettracker.web.livebox_confirmations import install_livebox_confirmation_routes
 from nettracker.web.router_dashboard import install_router_dashboard
+from nettracker.web.scan_dashboard import Detector, install_scan
 from nettracker.web.sessions import SessionStore
 from nettracker.web.timeseries import load_series, load_strips
 
@@ -113,6 +122,8 @@ def create_app(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     livebox_guard: ControlGuards[Result] | None = None,
     livebox_control_enabled: bool = False,
+    network_detector: Detector = detect_network,
+    scan_probes: Probes | None = None,
 ) -> FastAPI:
     """Build the dashboard; Livebox control needs explicit server-side injection.
 
@@ -191,10 +202,13 @@ def create_app(
             now = clock()
             health = collector_health(conn, now, threshold)
             strips = load_strips(conn, now, queries.DEVICE_LIMIT)
+            summaries = identity_summaries(conn)
         label, css = _health_view(health)
         context = {
             "devices": devices,
             "strips": strips,
+            "summaries": summaries,
+            "declared": {key: describe(value) for key, value in summaries.items()},
             "health": health,
             "health_label": label,
             "health_class": css,
@@ -210,8 +224,12 @@ def create_app(
             device = queries.get_device(conn, device_id)
             if device is None:
                 raise HTTPException(status_code=404, detail="Appareil introuvable")
+            observations = current_observations(conn, device_id)
             context = {
                 "device": device,
+                "identity": identity_summaries(conn, device_id).get(device_id, {}),
+                "identity_rows": identity_rows(observations),
+                "identity_at": max((row["retrieved_at"] for row in observations), default=""),
                 "sightings": queries.device_sightings(conn, device_id),
                 "events": queries.device_events(conn, device_id),
                 "can_edit": expected is not None and device["merged_into"] is None,
@@ -260,6 +278,7 @@ def create_app(
             events = queries.recent_events(conn)
         return templates.TemplateResponse(request, "events.html", {"events": events})
 
+    install_scan(protected, settings, templates, detect=network_detector, probes=scan_probes)
     install_router_dashboard(protected, settings, templates)
     app.include_router(protected)
     return app

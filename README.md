@@ -4,7 +4,7 @@ Outil local de suivi du réseau domestique : découverte des appareils, mesures 
 
 ## État du projet
 
-Disponibles : configuration validée, découverte passive, ARP actif explicitement autorisé, repli nmap optionnel et borné, fabricants OUI locaux, DNS inverse/mDNS optionnels, suggestions pour MAC aléatoires, liste known_devices, monitor-once, boucle ICMP manuelle avec rafraîchissement passif et rétentions optionnels, rétention de l’historique, santé du collecteur et traitement des alertes en dry-run.
+Disponibles : détection du réseau et identification des appareils sans accès à la box, configuration validée, découverte passive, ARP actif explicitement autorisé, repli nmap optionnel et borné, fabricants OUI locaux, DNS inverse/mDNS optionnels, suggestions pour MAC aléatoires, liste known_devices, monitor-once, boucle ICMP manuelle avec rafraîchissement passif et rétentions optionnels, rétention de l’historique, santé du collecteur et traitement des alertes en dry-run.
 
 Le dashboard M5 est disponible : liste et fiche des appareils, événements, santé du collecteur, alias/type, marquage comme connu et historique ICMP 24 h / 7 jours. Les graphiques agrègent les sondes de la fenêtre en 96 créneaux, sans dépendre des 25 observations du tableau. Une identification Fing optionnelle est aussi disponible : lecture explicite de l’API locale, stockage local après confirmation et affichage historique sur la fiche appareil.
 
@@ -50,7 +50,7 @@ nettracker init-db --config config.toml
 nettracker serve --config config.toml
 ```
 
-Le dashboard écoute par défaut sur http://127.0.0.1:8080. Il n’effectue ni découverte ni ping : il lit les données enregistrées par les commandes séparées. Recharger la page pour voir les nouvelles données.
+Le dashboard écoute par défaut sur http://127.0.0.1:8080. Ouvrir une page ne lance ni découverte ni ping. La page Réseau permet de lancer un scan après confirmation ; les autres données viennent des commandes séparées. Recharger la page pour voir les nouvelles données.
 
 Sans jeton, l’accès loopback est en lecture seule. Pour activer les modifications, définir un jeton long et aléatoire dans NETTRACKER_API_TOKEN dans .env, redémarrer puis se connecter via /login. Les écritures exigent ce jeton même en local. Toute écoute hors loopback exige également un jeton. HTTP reste en clair : réseau de confiance seulement ou proxy TLS géré par le propriétaire.
 
@@ -74,6 +74,7 @@ nettracker --version
 nettracker check-config [--config CHEMIN]
 nettracker init-db [--config CHEMIN]
 nettracker serve [--config CHEMIN]
+nettracker discover [--config CHEMIN] [--detect-only] [--yes]
 nettracker scan-once [--config CHEMIN] [--resolve-names] [--resolve-mdns] [--oui-file CHEMIN]
 nettracker monitor-once [--config CHEMIN] --device-id ID [--device-id ID] --enable-monitoring
 nettracker prune-history [--config CHEMIN] [--apply]
@@ -87,6 +88,8 @@ La boucle périodique est une entrée de module distincte : `python -m nettracke
 init-db est relançable et applique les migrations. Sauvegarder la base avant une migration ou une suppression réelle.
 
 ### Découverte et noms
+
+discover détecte le réseau privé de l’ordinateur, demande une confirmation la première fois, puis trouve et identifie les appareils. Aucun compte sur la box, aucun droit administrateur. Voir [NETWORK_SCAN.md](docs/NETWORK_SCAN.md).
 
 scan-once lit le cache de voisins par défaut. ARP actif exige scan.mode="active", --enable-active et --target explicitement autorisée par allowed_subnets. Le repli nmap exige aussi scan.nmap_fallback=true, ne s’active qu’après échec de l’ARP brut et reste borné. Voir [M2_PASSIVE.md](docs/M2_PASSIVE.md).
 
@@ -134,7 +137,7 @@ Les essais navigateur/mobile, de charge, d’endurance réelle et sur le LAN doi
 ## Documentation
 
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md), [SECURITY.md](docs/SECURITY.md), [TESTING.md](docs/TESTING.md)
-- [M2_PASSIVE.md](docs/M2_PASSIVE.md), [MDNS.md](docs/MDNS.md)
+- [NETWORK_SCAN.md](docs/NETWORK_SCAN.md), [M2_PASSIVE.md](docs/M2_PASSIVE.md), [MDNS.md](docs/MDNS.md)
 - [M3_MONITORING.md](docs/M3_MONITORING.md), [M3_HEALTH.md](docs/M3_HEALTH.md)
 - [M3_MONITOR_LOOP.md](docs/M3_MONITOR_LOOP.md), [M3_PASSIVE_REFRESH.md](docs/M3_PASSIVE_REFRESH.md)
 - [M3_LOOP_PING_RETENTION.md](docs/M3_LOOP_PING_RETENTION.md), [M3_LOOP_DISCOVERY_RETENTION.md](docs/M3_LOOP_DISCOVERY_RETENTION.md)

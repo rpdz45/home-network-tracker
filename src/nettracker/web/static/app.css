@@ -115,6 +115,18 @@ summary { width: fit-content; cursor: pointer; font-weight: 500; }
 details > :not(summary) { margin-top: 12px; }
 .facts { color: var(--muted); }
 
+/* Scan progress */
+.steps { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.steps li { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.steps li[aria-current] { color: var(--ink); font-weight: 500; }
+.steps svg { width: 16px; height: 16px; flex: none; fill: none; stroke: var(--edge); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.steps path { stroke-dasharray: 10; stroke-dashoffset: 10; transition: stroke-dashoffset 220ms var(--ease-out); }
+.steps [data-state=done] svg { stroke: var(--ok); }
+.steps [data-state=done] path { stroke-dashoffset: 0; }
+.steps [data-state=now] svg { stroke: var(--ink); animation: turn 900ms linear infinite; }
+.steps [data-state=now] circle { stroke-dasharray: 28 10; }
+@keyframes turn { to { transform: rotate(1turn); } }
+
 /* Tables */
 table { width: 100%; border-collapse: collapse; }
 caption { padding-bottom: 8px; text-align: left; color: var(--muted); font-size: 13px; }
@@ -124,7 +136,7 @@ thead th { color: var(--muted); font-size: 13px; font-weight: 500; white-space: 
 .num { text-align: right; }
 .scroll { overflow-x: auto; }
 .scroll td { white-space: nowrap; }
-.scroll td:has(code) { white-space: normal; }
+.scroll td:has(code) { min-width: 15ch; white-space: normal; }
 .scroll.tall { max-height: 400px; overflow-y: auto; }
 .scroll.tall thead th { position: sticky; top: 0; background: var(--bg); box-shadow: 0 1px var(--line); }
 .line { display: block; }
@@ -334,7 +346,8 @@ td.c-time { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   @view-transition { navigation: none; }
   button:active:not(:disabled), .btn:active { transform: none; }
-  .sort .ic, .copy path { transition: opacity 120ms ease; }
+  .sort .ic, .copy path, .steps path { transition: opacity 120ms ease; }
+  .steps [data-state=now] svg { animation: none; }
 }
 @media (forced-colors: active) {
   .lane path, .history-slot rect:not(.hit), .legend path { fill: CanvasText; }

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "presentation.html" import counted %}
+{% from "icons.html" import icon %}
+{% set section = 'scan' %}
+{% block title %}Réseau · Home Network Tracker{% endblock %}
+{% block content %}
+<div class="head"><h1>Réseau</h1></div>
+<p class="lede">Trouver les appareils et lire ce qu'ils annoncent, sans compte sur la box. Ouvrir cette page n'envoie rien sur le réseau.</p>
+<div data-scan{% if state.running %} data-running{% endif %}>
+{% if state.failed %}<p role="alert" class="notice bad">Le scan s'est interrompu avant la fin. Vérifiez la connexion de ce PC, puis relancez-le.</p>{% endif %}
+{% if state.report %}
+<div class="notice good" role="status"><p><b>{{ counted(state.report.devices, 'appareil') }} trouvé{{ 's' if state.report.devices > 1 else '' }}</b>, dont {{ state.report.new_devices }} jamais vu{{ 's' if state.report.new_devices > 1 else '' }}. {{ state.report.identified }} {{ 'ont donné' if state.report.identified > 1 else 'a donné' }} des détails sur {{ 'eux-mêmes' if state.report.identified > 1 else 'lui-même' }}. <a href="/">Voir&nbsp;les&nbsp;appareils</a></p>
+{% if state.report.failed_sources %}<p class="note">Sources indisponibles pendant ce scan : {{ state.report.failed_sources|join(', ') }}.</p>{% endif %}</div>
+{% endif %}
+<section class="sec" aria-labelledby="network-title">
+<div class="sec-h"><h2 id="network-title">Réseau détecté</h2><p>Lu dans la configuration de l'ordinateur qui fait tourner l'outil.</p></div>
+<div class="sec-b">
+{% if network %}
+<dl class="kv">
+<dt>Plage d'adresses</dt><dd><code data-copy>{{ network.cidr }}</code>{% if network.target != network.cidr %}<span class="sub">Réseau trop grand pour un seul scan : seule la partie {{ network.target }} est parcourue.</span>{% endif %}</dd>
+<dt>Cet ordinateur</dt><dd><code data-copy>{{ network.address }}</code><span class="sub">{{ network.interface }}</span></dd>
+<dt>Passerelle</dt><dd><code data-copy>{{ network.gateway }}</code><span class="sub">{% if network.gateway_mac %}<code>{{ network.gateway_mac }}</code>{% else %}Adresse MAC pas encore connue{% endif %}</span></dd>
+</dl>
+{% if state.running %}
+<ol class="steps" aria-label="Avancement du scan">
+{% for step in steps %}<li data-state="{{ 'done' if loop.index0 < current else 'now' if loop.index0 == current else 'wait' }}"{% if loop.index0 == current %} aria-current="step"{% endif %}><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="m5.2 8.2 2 2 3.6-4"/></svg>{{ step[1] }}</li>
+{% endfor %}</ol>
+<p class="note">Environ 20 secondes. Vous pouvez quitter cette page, le scan continue. <a href="/scan">Actualiser</a></p>
+{% elif can_run %}
+<form class="form" method="post" action="/scan">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="network" value="{{ network.key }}">
+{% if approved %}
+<input type="hidden" name="consent" value="known">
+{% else %}
+<label class="check"><input type="checkbox" name="consent" value="yes" required><span>Ce réseau est le mien et j'autorise ce scan. La question ne sera plus posée pour cette box.</span></label>
+{% endif %}
+<div class="acts"><button class="main" type="submit">{{ 'Relancer le scan' if state.report else 'Scanner ce réseau' }}</button></div>
+</form>
+{% else %}
+<p>{% if has_token %}Connectez-vous avec le jeton dans ce navigateur pour lancer le scan ici.{% else %}Le tableau de bord n'a pas de jeton, il reste donc en lecture seule. Définissez <code>NETTRACKER_API_TOKEN</code>, ou lancez le scan dans un terminal :{% endif %}</p>
+<p><code data-copy>nettracker discover</code></p>
+{% endif %}
+{% elif problem == 'vpn' %}
+<p>Seul un VPN est actif. L'outil refuse de le scanner : coupez le VPN ou reconnectez-vous à votre Wi-Fi, puis rechargez la page.</p>
+{% else %}
+<p>Aucun réseau privé avec une passerelle n'est détecté. Vérifiez le câble ou le Wi-Fi, puis rechargez la page.</p>
+{% endif %}
+</div>
+</section>
+</div>
+<section class="sec" aria-labelledby="method-title">
+<div class="sec-h"><h2 id="method-title">Ce que fait le scan</h2><p>Aucun mot de passe de box, aucun port scanné, rien hors du réseau local.</p></div>
+<div class="sec-b">
+<dl class="kv">
+<dt>Présence</dt><dd>Chaque adresse reçoit un message vide. L'appareil répond au niveau du réseau même s'il ignore les pings.</dd>
+<dt>Nom</dt><dd>Annonces mDNS, NetBIOS pour Windows, et noms connus du DNS de la box.</dd>
+<dt>Marque et modèle</dt><dd>Fiches publiées par les téléviseurs, enceintes, imprimantes, caméras et objets connectés.</dd>
+<dt>Fabricant réseau</dt><dd>Début de l'adresse MAC, comparé à une liste présente sur ce PC.</dd>
+</dl>
+</div>
+</section>
+<section class="sec" aria-labelledby="limits-title">
+<div class="sec-h"><h2 id="limits-title">Ce qui peut manquer</h2></div>
+<div class="sec-b prose">
+<p>Un appareil en veille, sur le Wi-Fi invité ou isolé par la box peut ne pas apparaître. Relancer le scan plus tard complète la liste.</p>
+<p>Certains appareils n'annoncent aucun modèle. Les téléphones utilisent souvent une adresse MAC privée, sans fabricant identifiable.</p>
+<p>Ces informations sont déclarées par les appareils et ne sont pas vérifiées. Votre nom personnalisé reste toujours prioritaire.</p>
+{% if network and not monitored %}<p>Le suivi par ping ne couvre pas cette plage. Ajoutez <code>{{ network.target }}</code> à <code>allowed_subnets</code> dans <code>config.toml</code> pour l'activer.</p>{% endif %}
+</div>
+</section>
+{% endblock %}

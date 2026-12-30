@@ -570,6 +570,46 @@
     adapt();
   };
 
+  /* Follow a running scan; the server page stays the only source of state */
+  const wireScan = () => {
+    const box = $("[data-scan]");
+    if (!box?.hasAttribute("data-running")) return;
+    let misses = 0;
+    const follow = async () => {
+      let next;
+      try {
+        next = $("[data-scan]", await load("/scan"));
+        misses = 0;
+      } catch {
+        misses += 1;
+        if (misses < 5) setTimeout(follow, 2000);
+        else say("Suivi du scan interrompu. Rechargez la page.");
+        return;
+      }
+      if (next.hasAttribute("data-running")) {
+        const states = $$(".steps li", next);
+        $$(".steps li", box).forEach((item, index) => {
+          const now = states[index].hasAttribute("aria-current");
+          if (now && !item.hasAttribute("aria-current")) say(item.textContent.trim());
+          item.dataset.state = states[index].dataset.state;
+          item.toggleAttribute("aria-current", now);
+          if (now) item.setAttribute("aria-current", "step");
+        });
+        setTimeout(follow, 1000);
+        return;
+      }
+      box.removeAttribute("data-running");
+      box.replaceChildren(...next.childNodes);
+      addCopy(box);
+      wireForms();
+      const result = $(".notice", box);
+      if (!result) return;
+      say(result.textContent.trim());
+      result.animate({ opacity: [0, 1] }, { duration: 200, easing: "ease" });
+    };
+    setTimeout(follow, 1000);
+  };
+
   const wireDevicePage = () => {
     const main = $("main");
     wireChart(main);
@@ -592,4 +632,5 @@
     }
   } else wireDevicePage();
   wireForms();
+  wireScan();
 })();
