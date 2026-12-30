@@ -27,6 +27,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - M0 : structure du dépôt, outillage qualité (ruff, mypy, pytest, bandit, pip-audit, gitleaks), CI Linux et Windows, documentation d'architecture, de sécurité et de test.
 
 ### Corrigé
+- Après une mise à jour, le dashboard ne reste plus bloqué sur « base de données non prête » : `serve` et les autres commandes copient l'ancienne base (`.bak`) puis la mettent à jour. Une base plus récente que le programme est refusée au démarrage, avec un message clair.
 - Ping sous Windows en français : « Délai d'attente dépassé » et « Impossible de joindre l'hôte » sont reconnus comme une absence de réponse, même quand la console altère les accents.
 
 ### Modifié

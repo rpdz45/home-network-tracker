@@ -85,7 +85,7 @@ nettracker process-alerts [--config CHEMIN]
 
 La boucle périodique est une entrée de module distincte : `python -m nettracker.monitor.loop --help`, pas une sous-commande `nettracker monitor-loop`.
 
-init-db est relançable et applique les migrations. Sauvegarder la base avant une migration ou une suppression réelle.
+init-db est relançable et applique les migrations. serve le fait aussi au démarrage. Avant une mise à jour, l’ancienne base est copiée à côté, avec l’extension .bak. Sauvegarder la base avant une suppression réelle.
 
 ### Découverte et noms
 

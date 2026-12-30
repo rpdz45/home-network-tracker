@@ -2,6 +2,7 @@
 
 import argparse
 import logging
+import sqlite3
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -14,7 +15,7 @@ from nettracker import __version__
 from nettracker.alerts.engine import process_pending_events
 from nettracker.alerts.notifiers import build_notifiers
 from nettracker.config import Settings, load_settings
-from nettracker.db import Repository, connect, migrate
+from nettracker.db import LATEST_VERSION, Repository, connect, upgrade_database
 from nettracker.db.health import collector_health, record_stale_event
 from nettracker.db.monitoring import MonitoringRepository
 from nettracker.db.retention import count_prunable, cutoff_for, prune_ping_samples
@@ -134,14 +135,21 @@ def _check_config(settings: Settings) -> int:
     return 0
 
 
+def _upgrade(settings: Settings) -> None:
+    backup = upgrade_database(settings.database_path)
+    if backup is not None:
+        print(f"Database upgraded; previous version kept in {backup}")
+
+
+def _open(settings: Settings) -> sqlite3.Connection:
+    _upgrade(settings)
+    return connect(settings.database_path)
+
+
 def _init_db(settings: Settings) -> int:
-    conn = connect(settings.database_path)
-    try:
-        version = migrate(conn)
-    finally:
-        conn.close()
+    _upgrade(settings)
     logger.info("database ready at %s", settings.database_path)
-    print(f"Database ready: {settings.database_path} (schema version {version})")
+    print(f"Database ready: {settings.database_path} (schema version {LATEST_VERSION})")
     return 0
 
 
@@ -149,9 +157,8 @@ def _health_check(settings: Settings) -> int:
     now = datetime.now(UTC)
     minutes = settings.health.stale_after_minutes
     threshold = minutes * 60
-    conn = connect(settings.database_path)
+    conn = _open(settings)
     try:
-        migrate(conn)
         health = collector_health(conn, now, threshold)
         created = record_stale_event(conn, now, threshold) if health.stale else False
     finally:
@@ -174,9 +181,8 @@ def _health_check(settings: Settings) -> int:
 
 
 def _process_alerts(settings: Settings) -> int:
-    conn = connect(settings.database_path)
+    conn = _open(settings)
     try:
-        migrate(conn)
         notifiers = [] if settings.alerts.dry_run else build_notifiers(settings.alerts)
         summary = process_pending_events(conn, settings.alerts, datetime.now(UTC), notifiers)
     finally:
@@ -195,6 +201,7 @@ def _serve(settings: Settings, scope: tuple[IPv4Network, ...] = ()) -> int:
         raise ConfigError("database not found: run 'nettracker init-db' first")
     if settings.api.host not in LOOPBACK_HOSTS:
         logger.warning("dashboard is exposed beyond loopback over plain HTTP (token required)")
+    _upgrade(settings)
     follower = NetworkFollower(settings, scope=scope) if settings.monitor.follow_network else None
     app = create_app(settings, follower=follower)
     if follower is not None:
@@ -216,9 +223,8 @@ def _prune_history(settings: Settings, apply: bool) -> int:
     if apply and not settings.retention.enabled:
         raise ConfigError("pruning requires retention.enabled=true and --apply")
     cutoff = cutoff_for(datetime.now(UTC), settings.retention.keep_days)
-    conn = connect(settings.database_path)
+    conn = _open(settings)
     try:
-        migrate(conn)
         prunable = count_prunable(conn, cutoff)
         if not apply:
             print(
@@ -301,9 +307,8 @@ def _scan_once(
                 print("Degraded mode: nmap host discovery fallback (active)")
             else:
                 print("Degraded mode: system neighbor cache only")
-        conn = connect(settings.database_path)
+        conn = _open(settings)
         try:
-            migrate(conn)
             count = collect_observations(
                 Repository(conn),
                 settings.allowed_subnets,
@@ -319,9 +324,8 @@ def _scan_once(
         print(f"Discovery complete: {count} observation(s) from {result.source}")
         return 0
     logger.warning("discovery from system neighbor cache; no ARP probes")
-    conn = connect(settings.database_path)
+    conn = _open(settings)
     try:
-        migrate(conn)
         repo = Repository(conn)
         if resolve_mdns:
             count = collect_observations(
@@ -387,9 +391,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "monitoring requires monitor.enabled=true and --enable-monitoring"
                 )
             settings = with_detected_scope(settings)
-            conn = connect(settings.database_path)
+            conn = _open(settings)
             try:
-                migrate(conn)
                 count = monitor_once(
                     MonitoringRepository(conn), settings, args.device_id, enabled=True
                 )

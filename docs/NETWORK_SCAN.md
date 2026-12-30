@@ -6,14 +6,8 @@ droits administrateur, ni Npcap.
 
 ## Utilisation
 
-Sauvegarder la base, puis la mettre à jour une fois :
-
-```powershell
-Copy-Item .\nettracker.db .\nettracker.db.bak
-.\.venv\Scripts\nettracker.exe init-db --config config.toml
-```
-
-Adapter le nom du fichier si `database_path` a été modifié.
+`serve` et `discover` mettent la base à jour si besoin, après en avoir gardé une copie à
+côté (`nettracker.db.v4-….bak`). Pour créer la base la première fois : `init-db`.
 
 Depuis le tableau de bord : ouvrir **Réseau**, puis lancer le scan.
 
