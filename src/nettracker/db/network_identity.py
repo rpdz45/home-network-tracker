@@ -82,7 +82,7 @@ NETWORK_IDENTITY_V4: tuple[str, ...] = (
 )
 
 # SQLite cannot alter a CHECK constraint: rebuild the table with the additional fields and
-# sources. ``approved_networks`` records which networks the owner agreed to scan.
+# sources.
 NETWORK_IDENTITY_EXTENSION: tuple[str, ...] = (
     """
     CREATE TABLE network_identity_extended (
@@ -113,14 +113,6 @@ NETWORK_IDENTITY_EXTENSION: tuple[str, ...] = (
     "DROP TABLE network_identity_observations",
     "ALTER TABLE network_identity_extended RENAME TO network_identity_observations",
     *NETWORK_IDENTITY_V4[1:],
-    """
-    CREATE TABLE approved_networks (
-        cidr TEXT NOT NULL,
-        gateway_mac TEXT NOT NULL,
-        approved_at TEXT NOT NULL,
-        PRIMARY KEY (cidr, gateway_mac)
-    )
-    """,
 )
 
 

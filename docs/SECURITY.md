@@ -8,7 +8,7 @@ Cet outil ne doit être utilisé que sur **ton propre réseau**. Scanner un rés
 
 | Menace | Mesure |
 |---|---|
-| Scan d'un réseau tiers ou d'Internet | `allowed_subnets` obligatoire ; refus de toute plage absente de la liste et de toute adresse publique (hors RFC 1918). Le scan du réseau détecté exige à la place une confirmation du propriétaire, liée à cette box |
+| Scan d'un réseau tiers ou d'Internet | Réseau privé attaché à la machine uniquement, ou plages de `allowed_subnets` si elles sont fixées ; refus des adresses publiques (hors RFC 1918) ; la détection écarte les VPN et les tunnels. Aucune confirmation n'est demandée sur un nouveau réseau privé : c'est à toi de ne pas lancer de scan ailleurs que chez toi |
 | Accès non autorisé au dashboard | Écoute sur `127.0.0.1` par défaut ; jeton d'authentification exigé pour toute exposition sur le LAN |
 | Fuite de secrets | Secrets uniquement dans `.env` (ignoré par Git) ; gitleaks en CI et en pre-commit ; secrets jamais écrits dans les logs |
 | Fuite de données du foyer | MAC, IP et noms d'appareils stockés en local uniquement ; aucune télémétrie ; envoi externe limité aux notifications choisies |
@@ -17,7 +17,7 @@ Cet outil ne doit être utilisé que sur **ton propre réseau**. Scanner un rés
 
 ## Scan du réseau détecté
 
-`nettracker discover` et la page **Réseau** envoient des paquets sur le réseau privé détecté, après une confirmation retenue par plage et MAC de passerelle. Une MAC peut être usurpée : cette confirmation évite un scan par erreur, elle n'authentifie pas la box. Les réponses des appareils sont traitées comme hostiles : taille bornée, XML sans entités, aucune adresse suivie hors de l'appareil qui a répondu, affichage échappé. Voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
+`nettracker discover` et la page **Réseau** envoient des paquets sur le réseau privé détecté dès leur lancement, sans confirmation. Les réponses des appareils sont traitées comme hostiles : taille bornée, XML sans entités, aucune adresse suivie hors de l'appareil qui a répondu, affichage échappé. Voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
 
 ## Droits nécessaires
 

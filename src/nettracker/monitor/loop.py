@@ -107,6 +107,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     from nettracker.db.discovery_retention import retain_discovery
     from nettracker.db.monitoring import MonitoringRepository
     from nettracker.db.retention import cutoff_for, prune_ping_samples
+    from nettracker.discovery.network import with_detected_scope
     from nettracker.errors import ConfigError, NetTrackerError
     from nettracker.monitor.refresh import refresh_selected
     from nettracker.monitor.service import monitor_once
@@ -128,6 +129,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ConfigError("--prune-discovery requires discovery_retention.enabled=true")
         if not settings.database_path.is_file():
             raise ConfigError("database missing; run nettracker init-db first")
+        settings = with_detected_scope(settings)
         with closing(connect(settings.database_path)) as conn:
             row = conn.execute("SELECT MAX(version) FROM schema_version").fetchone()
             if row is None or row[0] != LATEST_VERSION:

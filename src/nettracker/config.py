@@ -155,7 +155,8 @@ class ApiSettings(_Model):
 class Settings(_Model):
     """Validated application settings."""
 
-    allowed_subnets: list[IPv4Network] = Field(min_length=1)
+    # Left out: the attached network is detected when a command needs it.
+    allowed_subnets: list[IPv4Network] = Field(default_factory=list, min_length=1)
     known_devices: tuple[str, ...] = ()
     database_path: Path = Path("nettracker.db")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

@@ -1,4 +1,4 @@
-"""Find and identify the devices of one confirmed network, without router access.
+"""Find and identify the devices of the attached network, without router access.
 
 Everything here runs without administrator rights or Npcap. The operating system resolves
 each address with ARP, its neighbor cache is read, and devices are asked what they are with
@@ -14,7 +14,6 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from nettracker.db.approved_networks import approve, is_approved
 from nettracker.db.network_identity import (
     IdentityObservation,
     drop_superseded,
@@ -41,10 +40,6 @@ _MAX_EVIDENCE = 64
 _SHARED_NAME_LIMIT = 3
 
 Progress = Callable[[str], None]
-
-
-class ConsentRequiredError(NetTrackerError):
-    """The owner has not confirmed that this network may be scanned."""
 
 
 @dataclass(frozen=True)
@@ -208,14 +203,6 @@ def _hostnames(evidence: list[Evidence]) -> dict[str, str]:
     return names
 
 
-def _gateway_mac(network: DetectedNetwork, neighbors: list[Neighbor]) -> str | None:
-    """The gateway may be absent from the cache before the sweep, never replaced after it."""
-    if network.gateway_mac is not None:
-        return network.gateway_mac
-    macs = {entry.mac for entry in neighbors if entry.ip == network.gateway}
-    return macs.pop() if len(macs) == 1 else None
-
-
 def _ignored_macs(conn: sqlite3.Connection) -> set[str]:
     return {device.mac for device in Repository(conn).list_devices("ignored")}
 
@@ -224,14 +211,11 @@ def scan_network(
     conn: sqlite3.Connection,
     network: DetectedNetwork,
     *,
-    confirmed: bool = False,
     known_devices: Collection[str] = (),
     probes: Probes | None = None,
     progress: Progress = lambda step: None,
 ) -> ScanReport:
-    """Scan the detected network after the owner's consent, then save sourced results."""
-    if not confirmed and not is_approved(conn, str(network.cidr), network.gateway_mac):
-        raise ConsentRequiredError("confirm that this network is yours before scanning it")
+    """Scan the detected network, then save sourced results."""
     active = probes or Probes()
     before = {device.mac for device in Repository(conn).list_devices()}
     findings = _Findings()
@@ -239,8 +223,6 @@ def scan_network(
     def read(_: object) -> list[Neighbor]:
         progress("sweep")
         neighbors = sweep(network, active)
-        if confirmed:
-            approve(conn, str(network.cidr), _gateway_mac(network, neighbors))
         progress("identify")
         ignored = _ignored_macs(conn)
         hosts = {entry.ip for entry in neighbors if entry.mac not in ignored}

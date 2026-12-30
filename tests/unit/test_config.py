@@ -60,9 +60,8 @@ def test_invalid_subnets_are_refused(tmp_path: Path, subnet: str) -> None:
         load(write(tmp_path, f'allowed_subnets = ["{subnet}"]\n'))
 
 
-def test_allowed_subnets_is_required(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="allowed_subnets"):
-        load(write(tmp_path, 'log_level = "INFO"\n'))
+def test_allowed_subnets_is_optional(tmp_path: Path) -> None:
+    assert load(write(tmp_path, 'log_level = "INFO"\n')).allowed_subnets == []
 
 
 def test_empty_allowed_subnets_is_refused(tmp_path: Path) -> None:

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv4Network
 from typing import Any
 
-from nettracker.config import RFC1918_NETWORKS
+from nettracker.config import MIN_PREFIX_LENGTH, RFC1918_NETWORKS, Settings
 from nettracker.discovery.passive import Neighbor, NeighborReadError, read_neighbors
 from nettracker.errors import NetTrackerError
 
@@ -49,19 +49,6 @@ class DetectedNetwork:
     gateway_mac: str | None
     cidr: IPv4Network
     target: IPv4Network
-
-    @property
-    def key(self) -> str:
-        """Identify the network itself: a CIDR alone is shared by thousands of homes."""
-        return f"{self.cidr}|{self.gateway}|{self.gateway_mac or ''}"
-
-    def matches(self, key: str) -> bool:
-        """Tell whether ``key`` names this network; the MAC may have been learned since."""
-        cidr, _, rest = key.partition("|")
-        gateway, _, mac = rest.partition("|")
-        return (cidr, gateway) == (str(self.cidr), self.gateway) and (
-            not mac or mac == (self.gateway_mac or mac)
-        )
 
 
 RouteReader = Callable[[], list[Route]]
@@ -175,6 +162,25 @@ def detect_network(
     if virtual_only:
         raise NetworkDetectionError("only a VPN or virtual network is active; connect to your LAN")
     raise NetworkDetectionError("no private IPv4 network with a gateway is attached")
+
+
+def with_detected_scope(
+    settings: Settings,
+    *,
+    required: bool = True,
+    detect: Callable[[], DetectedNetwork] | None = None,
+) -> Settings:
+    """Use the attached network as the scope unless the owner configured ``allowed_subnets``."""
+    if settings.allowed_subnets:
+        return settings
+    try:
+        network = (detect or detect_network)()
+    except NetworkDetectionError:
+        if required:
+            raise
+        return settings
+    scope = network.cidr if network.cidr.prefixlen >= MIN_PREFIX_LENGTH else network.target
+    return settings.model_copy(update={"allowed_subnets": [scope]})
 
 
 def _gateway_mac(gateway: str, cidr: IPv4Network, reader: NeighborReader) -> str | None:

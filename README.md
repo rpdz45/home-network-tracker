@@ -40,7 +40,7 @@ Service, Docker et tâche planifiée : jalon M6, pas encore fournis par ces comm
 
 ## Configuration et démarrage du dashboard
 
-1. Copier config.example.toml vers config.toml et adapter allowed_subnets à ton réseau. Seules les plages privées RFC 1918 de préfixe /16 ou plus long sont acceptées.
+1. Copier config.example.toml vers config.toml. Le réseau est détecté automatiquement. allowed_subnets est facultatif et impose une autre plage privée (RFC 1918, préfixe /16 ou plus long) au suivi et aux commandes avancées.
 2. Copier .env.example vers .env pour les secrets. config.toml et .env sont ignorés par Git ; ne jamais committer un jeton réel.
 3. Valider, initialiser la base puis démarrer :
 
@@ -50,7 +50,7 @@ nettracker init-db --config config.toml
 nettracker serve --config config.toml
 ```
 
-Le dashboard écoute par défaut sur http://127.0.0.1:8080. Ouvrir une page ne lance ni découverte ni ping. La page Réseau permet de lancer un scan après confirmation ; les autres données viennent des commandes séparées. Recharger la page pour voir les nouvelles données.
+Le dashboard écoute par défaut sur http://127.0.0.1:8080. Ouvrir une page ne lance ni découverte ni ping. La page Réseau permet de lancer un scan ; les autres données viennent des commandes séparées. Recharger la page pour voir les nouvelles données.
 
 Sans jeton, l’accès loopback est en lecture seule. Pour activer les modifications, définir un jeton long et aléatoire dans NETTRACKER_API_TOKEN dans .env, redémarrer puis se connecter via /login. Les écritures exigent ce jeton même en local. Toute écoute hors loopback exige également un jeton. HTTP reste en clair : réseau de confiance seulement ou proxy TLS géré par le propriétaire.
 
@@ -74,7 +74,7 @@ nettracker --version
 nettracker check-config [--config CHEMIN]
 nettracker init-db [--config CHEMIN]
 nettracker serve [--config CHEMIN]
-nettracker discover [--config CHEMIN] [--detect-only] [--yes]
+nettracker discover [--config CHEMIN] [--detect-only]
 nettracker scan-once [--config CHEMIN] [--resolve-names] [--resolve-mdns] [--oui-file CHEMIN]
 nettracker monitor-once [--config CHEMIN] --device-id ID [--device-id ID] --enable-monitoring
 nettracker prune-history [--config CHEMIN] [--apply]
@@ -89,9 +89,9 @@ init-db est relançable et applique les migrations. Sauvegarder la base avant un
 
 ### Découverte et noms
 
-discover détecte le réseau privé de l’ordinateur, demande une confirmation la première fois, puis trouve et identifie les appareils. Aucun compte sur la box, aucun droit administrateur. Voir [NETWORK_SCAN.md](docs/NETWORK_SCAN.md).
+discover détecte le réseau privé de l’ordinateur, puis trouve et identifie les appareils, sans rien demander. Aucun compte sur la box, aucun droit administrateur. Voir [NETWORK_SCAN.md](docs/NETWORK_SCAN.md).
 
-scan-once lit le cache de voisins par défaut. ARP actif exige scan.mode="active", --enable-active et --target explicitement autorisée par allowed_subnets. Le repli nmap exige aussi scan.nmap_fallback=true, ne s’active qu’après échec de l’ARP brut et reste borné. Voir [M2_PASSIVE.md](docs/M2_PASSIVE.md).
+scan-once lit le cache de voisins par défaut. ARP actif exige scan.mode="active", --enable-active et --target dans le réseau détecté ou allowed_subnets. Le repli nmap exige aussi scan.nmap_fallback=true, ne s’active qu’après échec de l’ARP brut et reste borné. Voir [M2_PASSIVE.md](docs/M2_PASSIVE.md).
 
 La résolution DNS inverse reste désactivée sans --resolve-names ; elle peut contacter un résolveur hors LAN. mDNS exige scan.mdns_enabled=true et --resolve-mdns ; mdns_timeout_seconds vaut 1 seconde par défaut (0,1 à 5 secondes). Une seule requête PTR unicast UDP/5353 par IPv4 observée et autorisée, sans découverte de services, multicast ou IPv6. Ce cycle est actif, même après repli vers le cache système. Aucun privilège brut n’est nécessaire pour ce socket UDP ; le pare-feu peut le bloquer.
 

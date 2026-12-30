@@ -15,9 +15,8 @@ Copy-Item .\nettracker.db .\nettracker.db.bak
 
 Adapter le nom du fichier si `database_path` a été modifié.
 
-Depuis le tableau de bord : ouvrir **Réseau**, vérifier la plage affichée, cocher
-la confirmation la première fois, puis lancer le scan. Il faut être connecté avec
-le jeton `NETTRACKER_API_TOKEN`.
+Depuis le tableau de bord : ouvrir **Réseau**, puis lancer le scan. Il faut être
+connecté avec le jeton `NETTRACKER_API_TOKEN`.
 
 Depuis un terminal :
 
@@ -26,19 +25,19 @@ Depuis un terminal :
 .\.venv\Scripts\nettracker.exe discover --config config.toml
 ```
 
-`--detect-only` affiche le réseau et s'arrête. `--yes` remplace la question et
-convient seulement à son propre réseau. Un scan dure environ 20 secondes.
+`--detect-only` affiche le réseau et s'arrête. Un scan dure environ 20 secondes.
 
-## Une confirmation par réseau
+## Réseau automatique
 
-La détection est automatique, le premier scan ne l'est pas. Un portable change de
-réseau, et l'adresse `192.168.1.0/24` est commune à un très grand nombre de foyers.
-Le réseau autorisé est donc retenu par sa plage **et** par l'adresse MAC de sa
-passerelle. Une autre box, au travail ou à l'hôtel, repose la question. Si cette
-adresse MAC reste inconnue, l'accord n'est pas conservé.
+Il n'y a ni plage à saisir ni confirmation à donner. À chaque scan, l'outil relit le
+réseau auquel l'ordinateur est relié et le parcourt, même s'il a changé depuis la
+fois précédente. `discover` et le bouton **Scanner ce réseau** partent aussitôt : sur
+un réseau qui n'est pas le tien, ne les lance pas. `--detect-only` permet de vérifier.
 
-Cette confirmation remplace `allowed_subnets` pour ce scan uniquement. Le suivi par
-ping, ARP brut et nmap continuent d'exiger `allowed_subnets`.
+Le suivi par ping, `scan-once`, ARP brut et nmap utilisent aussi le réseau détecté si
+`allowed_subnets` est absent de `config.toml`. Si la ligne est présente, elle reste
+prioritaire pour eux ; la retirer pour suivre le réseau détecté. `serve` et la boucle
+de suivi lisent ce réglage au démarrage : les redémarrer après un changement de réseau.
 
 ## Ce qui est envoyé
 
@@ -65,8 +64,7 @@ les pings. C'est ce qui permet de le trouver.
 - Les réponses extérieures au réseau sont ignorées ; les appareils classés
   « ignoré » ne sont pas interrogés.
 - Ouvrir la page **Réseau** ne lit que la table de routage et le cache du système.
-- Le lancement web exige une session, un jeton CSRF et le même réseau que celui
-  affiché. Un seul scan à la fois.
+- Le lancement web exige une session et un jeton CSRF. Un seul scan à la fois.
 
 ## Lire le résultat
 

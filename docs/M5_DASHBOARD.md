@@ -2,7 +2,7 @@
 
 ## Démarrage
 
-Après installation et configuration d’allowed_subnets : nettracker init-db --config config.toml puis nettracker serve --config config.toml. Adresse par défaut : http://127.0.0.1:8080. Le serveur n’effectue aucune collecte ; scan-once, monitor-once, health-check et process-alerts sont des commandes séparées. Aucun rafraîchissement automatique.
+Après installation : nettracker init-db --config config.toml puis nettracker serve --config config.toml. Adresse par défaut : http://127.0.0.1:8080. Le serveur ne collecte rien de lui-même (la page Réseau lance un scan à la demande) ; scan-once, monitor-once, health-check et process-alerts sont des commandes séparées. Aucun rafraîchissement automatique.
 
 ## Pages et modifications
 

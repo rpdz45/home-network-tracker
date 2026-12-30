@@ -6,11 +6,13 @@ from ipaddress import IPv4Network
 
 import pytest
 
+from nettracker.config import Settings
 from nettracker.discovery.network import (
     DetectedNetwork,
     NetworkDetectionError,
     Route,
     detect_network,
+    with_detected_scope,
 )
 from nettracker.discovery.passive import Neighbor, NeighborReadError
 
@@ -51,7 +53,6 @@ def test_home_network_and_gateway_are_found() -> None:
         "192.168.1.1",
         BOX,
     )
-    assert found.key == f"192.168.1.0/24|192.168.1.1|{BOX}"
 
 
 @pytest.mark.parametrize(
@@ -101,13 +102,40 @@ def test_unreadable_or_ambiguous_cache_leaves_the_gateway_mac_unknown() -> None:
     assert detect(lan(), *twice).gateway_mac is None
 
 
-def test_key_accepts_a_mac_learned_later_but_not_another_box() -> None:
-    before = detect(lan())
-    after = detect(lan(), Neighbor("192.168.1.1", BOX))
-    other = detect(lan(), Neighbor("192.168.1.1", "44:d4:53:aa:00:02"))
-    assert after.matches(before.key) and before.matches(after.key) and after.matches(after.key)
-    assert not other.matches(after.key)
-    assert not after.matches("192.168.2.0/24|192.168.1.1|") and not after.matches("")
+def configured(**values: object) -> Settings:
+    return Settings.model_validate(values)
+
+
+@pytest.mark.parametrize(
+    ("address", "gateway", "network", "scope"),
+    [
+        ("192.168.1.20", "192.168.1.1", "192.168.1.0/24", "192.168.1.0/24"),
+        ("10.0.7.20", "10.0.0.1", "10.0.0.0/16", "10.0.0.0/16"),
+        ("10.9.7.20", "10.0.0.1", "10.0.0.0/8", "10.9.7.0/24"),
+    ],
+)
+def test_detected_network_is_the_default_scope(
+    address: str, gateway: str, network: str, scope: str
+) -> None:
+    settings = with_detected_scope(
+        configured(), detect=lambda: detect(lan(address, gateway, network))
+    )
+    assert settings.allowed_subnets == [IPv4Network(scope)]
+
+
+def test_configured_scope_is_never_replaced() -> None:
+    def forbidden() -> DetectedNetwork:
+        pytest.fail("a configured scope needs no detection")
+
+    settings = configured(allowed_subnets=["192.168.9.0/24"])
+    assert with_detected_scope(settings, detect=forbidden) is settings
+
+
+def test_missing_network_stops_only_commands_that_need_one() -> None:
+    settings = configured()
+    assert with_detected_scope(settings, required=False, detect=lambda: detect([])) is settings
+    with pytest.raises(NetworkDetectionError):
+        with_detected_scope(settings, detect=lambda: detect([]))
 
 
 @pytest.mark.skipif("GITHUB_ACTIONS" not in os.environ, reason="reads the runner's own routes")

@@ -22,10 +22,8 @@ from nettracker import discover_cli
 from nettracker.config import Settings
 from nettracker.db import Repository, connect, migrate
 from nettracker.db import migrations as migrations_module
-from nettracker.db.approved_networks import approve, is_approved
 from nettracker.db.network_identity import current_observations, describe, identity_summaries
 from nettracker.discovery.autoscan import (
-    ConsentRequiredError,
     Probes,
     ScanReport,
     scan_network,
@@ -108,17 +106,10 @@ def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 def scan(conn: sqlite3.Connection, lan: FakeLan, **options: Any) -> ScanReport:
-    options.setdefault("confirmed", True)
     return scan_network(conn, NETWORK, probes=lan.probes(), **options)
 
 
 # Engine
-
-
-def test_nothing_is_sent_without_consent(conn: sqlite3.Connection, lan: FakeLan) -> None:
-    with pytest.raises(ConsentRequiredError):
-        scan(conn, lan, confirmed=False)
-    assert lan.sent == []
 
 
 def test_scan_finds_names_and_identifies(conn: sqlite3.Connection, lan: FakeLan) -> None:
@@ -140,17 +131,6 @@ def test_scan_finds_names_and_identifies(conn: sqlite3.Connection, lan: FakeLan)
     assert cast.device_type is None, "a declared type never becomes the user's type"
     hosts = {item.host for item in lan.sent if item.port == 9}
     assert len(hosts) == 253 and PC not in hosts
-
-
-def test_first_consent_is_remembered_for_this_box_only(
-    conn: sqlite3.Connection, lan: FakeLan
-) -> None:
-    unknown_gateway = replace(NETWORK, gateway_mac=None)
-    scan_network(conn, unknown_gateway, confirmed=True, probes=lan.probes())
-    assert is_approved(conn, "192.168.77.0/24", BOX_MAC.upper())
-    assert scan(conn, lan, confirmed=False).new_devices == 0
-    assert not is_approved(conn, "192.168.77.0/24", "44:d4:53:aa:00:02")
-    assert not is_approved(conn, "192.168.77.0/24", None)
 
 
 def test_ignored_device_is_not_questioned(conn: sqlite3.Connection, lan: FakeLan) -> None:
@@ -229,8 +209,6 @@ def test_upgrade_keeps_existing_identity_rows(
     assert migrate(connection) == 6
     row = connection.execute("SELECT value, source FROM network_identity_observations").fetchone()
     assert tuple(row) == ("tv.home", "dns_ptr")
-    approve(connection, "192.168.77.0/24", BOX_MAC)
-    assert is_approved(connection, "192.168.77.0/24", BOX_MAC)
     connection.close()
 
 
@@ -264,37 +242,26 @@ def test_identity_rows_merge_sources_and_translate() -> None:
 # Command
 
 
-def command(tmp_path: Path, lan: FakeLan, *args: str, answer: bool = True) -> tuple[int, list[str]]:
+def command(tmp_path: Path, lan: FakeLan, *args: str, scope: str = "") -> int:
     config = tmp_path / "config.toml"
     database = (tmp_path / "cli.db").as_posix()
-    config.write_text(
-        f'allowed_subnets = ["192.168.1.0/24"]\ndatabase_path = "{database}"\n', encoding="utf-8"
+    config.write_text(f'{scope}\ndatabase_path = "{database}"\n', encoding="utf-8")
+    return discover_cli.main(
+        ["-c", str(config), *args], detect=lambda: NETWORK, probes=lan.probes()
     )
-    asked: list[str] = []
-
-    def ask(prompt: str) -> bool:
-        asked.append(prompt)
-        return answer
-
-    code = discover_cli.main(
-        ["-c", str(config), *args], detect=lambda: NETWORK, ask=ask, probes=lan.probes()
-    )
-    return code, asked
 
 
-def test_command_asks_once_then_lists_devices(
+def test_command_scans_the_detected_network_without_configuration(
     tmp_path: Path, lan: FakeLan, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assert command(tmp_path, lan, "--detect-only") == (0, [])
-    assert command(tmp_path, lan, answer=False)[0] == 1
+    assert command(tmp_path, lan, "--detect-only") == 0
     assert lan.sent == []
-    assert "nothing was sent" in capsys.readouterr().err
-    code, asked = command(tmp_path, lan)
+    assert command(tmp_path, lan) == 0
     output = capsys.readouterr().out
-    assert code == 0 and len(asked) == 1
     assert "TV du salon" in output and "Google, Chromecast" in output
-    assert 'allowed_subnets = ["192.168.77.0/24"]' in output
-    assert command(tmp_path, lan) == (0, [])
+    assert "allowed_subnets" not in output
+    assert command(tmp_path, lan, scope='allowed_subnets = ["192.168.1.0/24"]') == 0
+    assert "Remove that line" in capsys.readouterr().out
 
 
 # Dashboard
@@ -337,8 +304,6 @@ class Page:
         text = self.client.get("/scan").text
         return {
             "csrf": hidden(text, "csrf"),
-            "network": hidden(text, "network"),
-            "consent": "yes",
         } | changes
 
     def finish(self) -> str:
@@ -352,7 +317,7 @@ class Page:
 def test_opening_the_page_sends_nothing(tmp_path: Path, lan: FakeLan) -> None:
     text = Page(tmp_path, lan).client.get("/scan").text
     assert "192.168.77.0/24" in text and BOX_MAC in text
-    assert 'name="consent" value="yes" required' in text
+    assert 'type="checkbox"' not in text
     assert lan.sent == []
 
 
@@ -368,7 +333,7 @@ def test_scan_from_the_dashboard(
     assert page.client.post("/scan", data=form).status_code == 429
     lan.gate.set()
     text = page.finish()
-    assert "4 appareils trouvés" in text and 'type="checkbox"' not in text
+    assert "4 appareils trouvés" in text
     listing = page.client.get("/").text
     assert "TV du salon" in listing and "Google, Chromecast" in listing
     match = re.search(r'href="(/devices/\d+)">TV du salon', listing)
@@ -381,20 +346,18 @@ def test_scan_from_the_dashboard(
     page.finish()
 
 
-@pytest.mark.parametrize(
-    ("changes", "status"),
-    [
-        ({"csrf": "0" * 64}, 403),
-        ({"network": "192.168.1.0/24|192.168.1.1|"}, 409),
-        ({"consent": "known"}, 422),
-    ],
-)
-def test_refused_requests_send_nothing(
-    tmp_path: Path, lan: FakeLan, changes: dict[str, str], status: int
-) -> None:
+def test_invalid_csrf_sends_nothing(tmp_path: Path, lan: FakeLan) -> None:
     page = Page(tmp_path, lan)
-    assert page.client.post("/scan", data=page.form(**changes)).status_code == status
+    assert page.client.post("/scan", data=page.form(csrf="0" * 64)).status_code == 403
     assert lan.sent == []
+
+
+def test_scan_follows_the_network_attached_at_the_click(tmp_path: Path, lan: FakeLan) -> None:
+    page = Page(tmp_path, lan)
+    form = page.form()
+    page.network = replace(NETWORK, gateway_mac="44:d4:53:aa:00:02")
+    page.client.post("/scan", data=form)
+    assert "4 appareils trouvés" in page.finish()
 
 
 def test_bearer_token_or_missing_token_cannot_start_a_scan(tmp_path: Path, lan: FakeLan) -> None:

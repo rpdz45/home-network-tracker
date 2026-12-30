@@ -20,6 +20,7 @@ from nettracker.db.retention import count_prunable, cutoff_for, prune_ping_sampl
 from nettracker.discovery.collector import ScanMode, collect_observations, collect_passive
 from nettracker.discovery.mdns import mdns_hostname
 from nettracker.discovery.names import reverse_hostname
+from nettracker.discovery.network import with_detected_scope
 from nettracker.discovery.passive import read_neighbors
 from nettracker.discovery.strategy import discover_with_fallback
 from nettracker.discovery.vendor import parse_ma_l_csv
@@ -108,6 +109,9 @@ def build_parser() -> argparse.ArgumentParser:
 def _check_config(settings: Settings) -> int:
     token_state = "set" if settings.api.token is not None else "not set"
     subnets = ", ".join(str(network) for network in settings.allowed_subnets)
+    if not subnets:
+        found = with_detected_scope(settings, required=False).allowed_subnets
+        subnets = f"automatic ({found[0] if found else 'no network detected'})"
     print("Configuration OK")
     print(f"allowed_subnets: {subnets}")
     print(f"known_devices: {len(settings.known_devices)} configured MAC address(es)")
@@ -363,7 +367,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "process-alerts":
             return _process_alerts(settings)
         if args.command == "serve":
-            return _serve(settings)
+            return _serve(with_detected_scope(settings, required=False))
         if args.command == "prune-history":
             return _prune_history(settings, args.apply)
         if args.command == "monitor-once":
@@ -371,6 +375,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 raise ConfigError(
                     "monitoring requires monitor.enabled=true and --enable-monitoring"
                 )
+            settings = with_detected_scope(settings)
             conn = connect(settings.database_path)
             try:
                 migrate(conn)
@@ -382,7 +387,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"Monitoring complete: {count} measurement(s); ICMP reachability is not identity")
             return 0
         return _scan_once(
-            settings,
+            with_detected_scope(settings),
             args.oui_file,
             args.target,
             args.enable_active,

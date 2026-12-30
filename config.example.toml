@@ -1,10 +1,12 @@
 # Copy to config.toml and adapt. config.toml is ignored by Git.
 # Secrets (API token, webhooks...) never go here: use .env (see .env.example).
 
-# Only these private ranges (RFC 1918) may be scanned. Prefix /16 or longer.
-allowed_subnets = ["192.168.1.0/24"]
+# The attached private network is detected automatically: nothing to fill in here.
+# Uncomment only to impose other private ranges (RFC 1918, prefix /16 or longer) on
+# ping monitoring, raw ARP, nmap and router tools. `discover` always follows the attached network.
+# allowed_subnets = ["192.168.1.0/24"]
 
-# Optional trusted MACs; applies only to observed devices inside allowed_subnets.
+# Optional trusted MACs; applies only to observed devices on the monitored network.
 # Example (invented): known_devices = ["00:11:22:33:44:55"]
 # Removing an entry does not revoke a persisted known status; MACs can be spoofed.
 known_devices = []

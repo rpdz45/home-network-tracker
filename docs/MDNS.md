@@ -79,7 +79,7 @@ pip-audit
 
 Aucun de ces tests mDNS n'ouvre de socket réelle. Ils ne valident ni le pare-feu,
 ni la compatibilité multicast-only/PTR des appareils, ni le comportement réel
-Linux/Windows/Raspberry Pi. Pour le test propriétaire, adapter `allowed_subnets`,
+Linux/Windows/Raspberry Pi. Pour le test propriétaire, vérifier le réseau détecté (`check-config`),
 activer `scan.mdns_enabled` et lancer `nettracker scan-once --config config.toml
 --resolve-mdns` uniquement sur son LAN. Cette commande émet des paquets ; elle
 n'est pas un dry-run, même avec `alerts.dry_run=true` qui ne concerne que les alertes.
