@@ -12,7 +12,7 @@ Les cookies sont HttpOnly et SameSite strict, Secure lorsque l'application voit 
 
 request.state.browser_session_id contient un secret porteur pour les requetes authentifiees par cookie : ne pas le journaliser ni le rendre dans le HTML. Le template ne teste que sa presence. Aucune confirmation de controle routeur ne le consomme encore.
 
-Les pages de connexion et de confirmation de deconnexion sont actuellement rendues par le module, pas par login.html ni base.html. Elles recoivent les en-tetes globaux du dashboard. L'ancien template login.html n'est plus utilise par app.py.
+Les pages de connexion et de confirmation de deconnexion sont rendues par login.html et logout.html, qui heritent de base.html. Elles recoivent les en-tetes globaux du dashboard. Un jeton incorrect renvoie 401 et reaffiche le formulaire.
 
 ## Validation
 

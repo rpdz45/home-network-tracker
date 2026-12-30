@@ -1,24 +1,24 @@
 {# Read-only history: never render raw error strings or infer a current outage. #}
 {% set problems = health.recent_problems|default(()) %}
 {% set error_labels = {'PermissionError': 'Permission refusée', 'TimeoutError': 'Délai dépassé', 'OSError': 'Erreur système', 'DatabaseError': 'Erreur de base de données', 'ValueError': 'Données invalides'} %}
-<section aria-labelledby="collector-problems-title">
-<h2 id="collector-problems-title">Problèmes récents de découverte</h2>
+<section class="sec" aria-labelledby="collector-problems-title">
+<div class="sec-h"><h2 id="collector-problems-title">Problèmes récents de découverte</h2><p>Jusqu'à cinq scans non réussis, du plus récent au plus ancien. Une collecte réussie ultérieure peut déjà avoir rétabli la découverte.</p></div>
+<div class="sec-b">
 {% if health.last_scan_degraded|default(none) %}
-<p class="badge warn">Dernière collecte réussie : mode dégradé</p>
-<p class="note">La découverte active n'a pas pu fonctionner comme demandé ; un repli a été utilisé et les résultats peuvent être incomplets. Ce n'est ni une panne de la box ni une intrusion. La commande scan-once indique la source exacte dans sa sortie et ses journaux.</p>
+<div class="notice warn"><b>Dernière collecte réussie : mode dégradé</b>
+<p>La découverte active n'a pas pu fonctionner comme demandé ; un repli a été utilisé et les résultats peuvent être incomplets. Ce n'est ni une panne de la box ni une intrusion. La commande scan-once indique la source exacte dans sa sortie et ses journaux.</p></div>
 {% endif %}
-<p class="note">Jusqu'à cinq scans non réussis enregistrés, du plus récent au plus ancien. Cet historique ne prouve pas une panne actuelle ; une collecte réussie ultérieure peut déjà avoir rétabli la découverte.</p>
 {% if problems %}
-<div class="panel table-scroll" role="region" aria-label="Historique des problèmes de découverte" tabindex="0">
+<div class="scroll" role="region" aria-label="Historique des problèmes de découverte" tabindex="0">
 <table>
-<thead><tr><th scope="col">Début (heure de Paris)</th><th scope="col">Fin enregistrée (heure de Paris)</th><th scope="col">État enregistré</th><th scope="col">Catégorie</th></tr></thead>
+<thead><tr><th scope="col">Début</th><th scope="col">Fin enregistrée</th><th scope="col">État enregistré</th><th scope="col">Catégorie</th></tr></thead>
 <tbody id="collector-problems">
 {% for problem in problems %}
 <tr>
 <td>{{ problem.started_at|paris_datetime }}</td>
 <td>{{ problem.finished_at|paris_datetime }}</td>
 {% if not problem.finished_at %}
-<td>Non terminé à la lecture</td><td>En cours ou interrompu — état inconnu</td>
+<td>Non terminé à la lecture</td><td>En cours ou interrompu : état inconnu</td>
 {% else %}
 <td>{{ 'Refusé' if problem.status == 'denied' else 'Échec' }}</td>
 <td>{{ error_labels.get(problem.error, 'Erreur de collecte (détail masqué)') }}</td>
@@ -31,5 +31,6 @@
 {% else %}
 <p>Aucun problème de découverte enregistré.</p>
 {% endif %}
-<p class="note">Seuls les scans de découverte sont concernés, pas les mesures ICMP. Les détails bruts des erreurs ne sont pas affichés. Actualiser cette page ne lance aucune collecte, notification ou réparation.</p>
+<p class="note">Cet historique ne prouve pas une panne actuelle. Seuls les scans de découverte sont concernés, pas les mesures ICMP. Heures de Paris ; les détails bruts des erreurs ne sont pas affichés.</p>
+</div>
 </section>

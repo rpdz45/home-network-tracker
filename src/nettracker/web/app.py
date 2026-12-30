@@ -4,7 +4,7 @@ import hmac
 import logging
 import secrets
 import sqlite3
-from collections.abc import Awaitable, Callable, Iterator
+from collections.abc import Awaitable, Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,9 +12,11 @@ from typing import Literal, TypeVar
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from nettracker.config import Settings
 from nettracker.db import Repository, connect
@@ -23,13 +25,15 @@ from nettracker.db.health import CollectorHealth, collector_health
 from nettracker.errors import NetTrackerError
 from nettracker.routers.control_guards import ControlGuards
 from nettracker.web import queries
+from nettracker.web.assets import SECURITY_HEADERS as SECURITY_HEADERS
+from nettracker.web.assets import headers_for, install_static_files
 from nettracker.web.browser_auth import COOKIE_NAME as COOKIE_NAME
 from nettracker.web.browser_auth import install_browser_auth
 from nettracker.web.formatting import paris_datetime
 from nettracker.web.livebox_confirmations import install_livebox_confirmation_routes
 from nettracker.web.router_dashboard import install_router_dashboard
 from nettracker.web.sessions import SessionStore
-from nettracker.web.timeseries import load_series
+from nettracker.web.timeseries import load_series, load_strips
 
 logger = logging.getLogger(__name__)
 Result = TypeVar("Result")
@@ -37,14 +41,14 @@ Result = TypeVar("Result")
 COOKIE_MAX_AGE = 8 * 3600
 MAX_LOGIN_BYTES = 4096
 TEMPLATES_DIR = Path(__file__).parent / "templates"
-SECURITY_HEADERS = {
-    "Content-Security-Policy": (
-        "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; "
-        "base-uri 'none'; frame-ancestors 'none'"
-    ),
-    "X-Content-Type-Options": "nosniff",
-    "Referrer-Policy": "no-referrer",
-    "Cache-Control": "no-store",
+ERROR_TITLES = {
+    401: "Accès refusé",
+    403: "Action refusée",
+    404: "Page introuvable",
+    409: "Demande expirée",
+    422: "Demande invalide",
+    429: "Trop de demandes",
+    503: "Service indisponible",
 }
 
 
@@ -59,6 +63,10 @@ def _matches(expected: str, supplied: str | None) -> bool:
     if not supplied:
         return False
     return secrets.compare_digest(supplied.encode(), expected.encode())
+
+
+def _wants_html(request: Request) -> bool:
+    return "text/html" in request.headers.get("accept", "")
 
 
 def _health_view(health: CollectorHealth) -> tuple[str, str]:
@@ -124,7 +132,8 @@ def create_app(
     app = FastAPI(title="Home Network Tracker", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.livebox_control_navigation = False
     sessions = SessionStore()
-    require_auth = install_browser_auth(app, expected, sessions=sessions)
+    install_static_files(app)
+    require_auth = install_browser_auth(app, expected, sessions=sessions, templates=templates)
     if livebox_control_enabled and livebox_guard is not None:
         install_livebox_confirmation_routes(app, sessions, livebox_guard, enabled=True)
         app.state.livebox_control_navigation = True
@@ -140,20 +149,37 @@ def create_app(
         finally:
             conn.close()
 
+    def error_page(
+        request: Request, status: int, message: str, headers: Mapping[str, str] | None = None
+    ) -> Response:
+        context = {"title": ERROR_TITLES.get(status, "Erreur"), "message": message}
+        return templates.TemplateResponse(
+            request, "error.html", context, status_code=status, headers=headers
+        )
+
     @app.middleware("http")
     async def security_headers(
         request: Request,
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         response = await call_next(request)
-        for name, value in SECURITY_HEADERS.items():
+        for name, value in headers_for(request.url.path).items():
             response.headers[name] = value
         return response
 
     @app.exception_handler(NetTrackerError)
     async def database_unavailable(request: Request, exc: Exception) -> Response:
         logger.warning("dashboard request failed: %s", type(exc).__name__)
-        return PlainTextResponse("Service indisponible : base de données non prête.", 503)
+        message = "Service indisponible : base de données non prête."
+        if _wants_html(request):
+            return error_page(request, 503, message)
+        return PlainTextResponse(message, 503)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> Response:
+        if exc.status_code >= 400 and _wants_html(request):
+            return error_page(request, exc.status_code, str(exc.detail), exc.headers)
+        return await http_exception_handler(request, exc)
 
     protected = APIRouter(dependencies=[Depends(require_auth)])
 
@@ -162,10 +188,13 @@ def create_app(
         threshold = settings.health.stale_after_minutes * 60
         with database() as conn:
             devices = queries.list_devices(conn)
-            health = collector_health(conn, clock(), threshold)
+            now = clock()
+            health = collector_health(conn, now, threshold)
+            strips = load_strips(conn, now, queries.DEVICE_LIMIT)
         label, css = _health_view(health)
         context = {
             "devices": devices,
+            "strips": strips,
             "health": health,
             "health_label": label,
             "health_class": css,

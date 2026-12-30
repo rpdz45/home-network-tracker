@@ -5,6 +5,7 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 ## [Non publié]
 
 ### Ajouté
+- Interface du dashboard refaite : liste avec bandes de réponse sur 24 h, recherche, filtres, tri, fiche en panneau latéral modifiable, graphique lisible au survol et au clavier, événements groupés par jour. Script, styles et polices servis localement, CSP sans code en ligne, pages utilisables sans JavaScript. Voir [DASHBOARD_INTERFACE.md](docs/DASHBOARD_INTERFACE.md).
 - M4 (lot 3) : notifier Discord (webhook). `NETTRACKER_DISCORD_WEBHOOK_URL` dans `.env` (validée : https, hôtes Discord uniquement, jamais affichée), section `[alerts.discord]` (`timeout_seconds`), utilisé par `process-alerts` quand `alerts.dry_run=false`. Messages sans mentions, tronqués à 2000 caractères ; en cas d'échec seul le type d'erreur ou le code HTTP est conservé. `check-config` indique si le webhook est défini. Telegram et e-mail restent à faire. Non testé contre un vrai webhook.
 - M5 (lot 1) : tableau de bord web local **en lecture seule** (`nettracker serve`) : liste des appareils avec bloc santé du collecteur, fiche d'un appareil, événements récents avec statut des alertes. Écoute sur 127.0.0.1 par défaut ; avec un jeton, toutes les pages l'exigent (Bearer ou cookie `HttpOnly` / `SameSite=Strict` via `/login`), comparaison en temps constant. Connexion SQLite `query_only`, CSP stricte, échappement HTML, pas de `/docs`. Aucune migration, aucun JavaScript.
 - M4 (lot 2) : une alerte `offline` n'est examinée qu'après `alerts.offline_after_minutes` (5, 0 = immédiat) et est annulée (`suppressed`, `recovered`) si un `online` plus récent existe pour le même appareil. Détection de latence soutenue : `process-alerts` crée un événement `latency_high` quand la moyenne des 3 derniers pings ayant répondu dépasse `alerts.latency_high_ms` (200), une seule fois par épisode. Aucune migration, aucun accès réseau.
@@ -22,4 +23,5 @@ Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Ver
 - M0 : structure du dépôt, outillage qualité (ruff, mypy, pytest, bandit, pip-audit, gitleaks), CI Linux et Windows, documentation d'architecture, de sécurité et de test.
 
 ### Modifié
+- Dashboard : `Referrer-Policy` passe de `no-referrer` à `same-origin`, car Chromium envoyait `Origin: null` et la connexion par formulaire était refusée (403).
 - CI : permission `pull-requests: read` pour gitleaks et mise à jour de `setuptools` avant `pip-audit`.

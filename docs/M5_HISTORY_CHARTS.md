@@ -10,7 +10,7 @@ Chaque barre représente la moyenne des latences des réponses dans son créneau
 
 ## Lacunes et disponibilité
 
-Un créneau sans mesure est explicitement inconnu (?). Un créneau sans latence de réponse affiche ×. Le tableau distingue réponses seules, non-réponses seules, mixte et sans mesure. Même un créneau comportant une réponse ne prouve pas une disponibilité continue entre les sondes. Aucune interpolation ou liaison de courbe entre créneaux.
+Un créneau sans mesure reste vide. Un créneau sondé sans aucune réponse affiche un trait rouge en bas du graphique. Le survol ou les flèches du clavier donnent la valeur de chaque créneau. Le tableau distingue réponses seules, non-réponses seules, mixte et sans mesure. Même un créneau comportant une réponse ne prouve pas une disponibilité continue entre les sondes. Aucune interpolation ou liaison de courbe entre créneaux.
 
 Le ratio global est la somme des réponses divisée par la somme des sondes, sans moyenne de pourcentages de créneaux. Ce n’est pas un uptime temporel ni un taux de paquets reçus. Aucune mesure donne un ratio absent, pas 0 % ni 100 %. Une absence de réponse ICMP ne prouve pas une déconnexion. Le calcul d’un uptime temporel reste hors périmètre tant qu’une politique de couverture n’est pas définie.
 
@@ -18,7 +18,7 @@ Le ratio global est la somme des réponses divisée par la somme des sondes, san
 
 Agrégation SQL dans web/timeseries.py et objets Bucket/TimeSeries immuables ; pas de migration ou nouvelle dépendance. L’index existant sightings(device_id, seen_at) sert au filtrage par appareil et fenêtre. Le résultat chargé en Python est borné à 96 agrégats ; le travail SQL dépend néanmoins du volume de sondes dans les sept jours, sans benchmark de charge réalisé. Les horodatages attendus sont le format canonique UTC avec microsecondes produit par le repository. La conversion en secondes utilise les 19 premiers caractères pour éviter l’arrondi SQLite des fractions proches de la seconde suivante ; le filtrage des bornes conserve les microsecondes.
 
-HTML/CSS serveur uniquement : aucun JavaScript, CDN, scan, télémétrie ou connexion sortante. Authentification, CSRF, query_only et CSP conservés. Les sept anciens tests du composant compact sont remplacés par quinze tests portant sur le composant temporel et sa requête ; l’ancien contrat limité à 25 observations est volontairement supprimé.
+Le graphique est un SVG produit par le serveur et reste lisible sans JavaScript ; le script local n’ajoute que la lecture par survol ou au clavier. Aucun CDN, scan, télémétrie ou connexion sortante. Authentification, CSRF, query_only et CSP conservés. Les sept anciens tests du composant compact sont remplacés par quinze tests portant sur le composant temporel et sa requête ; l’ancien contrat limité à 25 observations est volontairement supprimé.
 
 ## Validation et limites
 

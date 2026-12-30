@@ -77,7 +77,7 @@ def test_form_available_without_environment_password(
         assert 'type="password"' in page.text
         assert 'value="admin"' in page.text
         assert page.headers["cache-control"] == "no-store"
-        assert page.headers["referrer-policy"] == "no-referrer"
+        assert page.headers["referrer-policy"] == "same-origin"
         assert PASSWORD not in page.text
 
 

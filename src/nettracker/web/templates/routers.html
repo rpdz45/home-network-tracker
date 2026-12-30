@@ -1,40 +1,49 @@
 {% extends "base.html" %}
+{% set section = 'routers' %}
 {% block title %}Routeurs · Home Network Tracker{% endblock %}
 {% block content %}
-<p class="eyebrow">DIAGNOSTIC LOCAL</p>
-<h1>Routeurs</h1>
-<p class="lede">Lire les possibilités d'accès, sans modifier les réglages de votre box.</p>
-<p><a href="/routers/setup">Configurer et lire ma Livebox ou ma Bbox depuis l'interface</a></p>
-<p class="note">Le nouveau formulaire permet une lecture explicite sans variables d'activation des box. Les pages ci-dessous conservent leur configuration serveur historique.</p>
-{% include "router_control_status.html" %}
-<h2>Bbox — cible WiFi 7 XT</h2>
-<p><a href="/routers/bbox">Ouvrir l'inventaire administrateur Bbox</a></p>
-<p>Compatibilité matérielle non confirmée. Blocage et déblocage indisponibles dans ce lot.</p>
-{% if not enabled %}<p class="badge warn">Diagnostic désactivé par défaut</p>{% endif %}
-{% if invalid_address %}<p role="alert">Adresse Bbox invalide ou hors du périmètre autorisé.</p>{% endif %}
-{% if not address %}<p>Adresse Bbox non configurée ou invalide côté serveur.</p>{% else %}
-<p>Cible configurée : <code>{{ address }}</code></p>{% endif %}
-{% if not has_token %}<p>Configurer un jeton de connexion au dashboard pour autoriser le diagnostic.</p>{% endif %}
-{% if allow_http %}<p class="badge warn">HTTP local autorisé côté serveur : échanges non chiffrés.</p>{% endif %}
+<div class="head"><h1>Routeurs</h1></div>
+<p class="lede">Lire ce que votre box communique, sans modifier ses réglages. Ouvrir cette page ne la contacte pas.</p>
+<section class="sec" aria-labelledby="setup-title">
+<div class="sec-h"><h2 id="setup-title">Lire votre box</h2><p>Une lecture explicite, sans variable à définir côté serveur.</p></div>
+<div class="sec-b"><p>Choisissez une Livebox 5 ou une Bbox, renseignez son adresse et son mot de passe administrateur.</p>
+<div class="acts"><a class="btn main" href="/routers/setup">Configurer et lire la box</a></div></div>
+</section>
+<section class="sec" aria-labelledby="livebox-title">
+<div class="sec-h"><h2 id="livebox-title">Livebox 5</h2><p>Lecture administrateur distincte du Wi-Fi. Blocage et déblocage indisponibles.</p></div>
+<div class="sec-b"><p>Cette page utilise la configuration définie sur le serveur.</p>
+<div class="acts"><a class="btn" href="/routers/livebox">Ouvrir la lecture Livebox 5</a></div></div>
+</section>
+<section class="sec" aria-labelledby="bbox-title">
+<div class="sec-h"><h2 id="bbox-title">Bbox, cible WiFi 7 XT</h2><p>Compatibilité matérielle non confirmée. Blocage et déblocage indisponibles.</p></div>
+<div class="sec-b">
+{% if error %}<p role="alert" class="notice bad">Diagnostic impossible. Vérifiez la cible autorisée, sa disponibilité et la confiance TLS. Aucun résultat de blocage n'est confirmé.</p>{% endif %}
+{% if invalid_address %}<p role="alert" class="notice bad">Adresse Bbox invalide ou hors du périmètre autorisé.</p>{% endif %}
+<dl class="kv">
+<dt>Diagnostic</dt><dd>{% if enabled %}Activé côté serveur{% else %}Diagnostic désactivé par défaut{% endif %}</dd>
+<dt>Cible</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Adresse Bbox non configurée ou invalide côté serveur.{% endif %}</dd>
+{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton de connexion au dashboard pour autoriser le diagnostic.</dd>{% endif %}
+{% if allow_http %}<dt>Transport</dt><dd class="warn">HTTP local autorisé côté serveur : échanges non chiffrés.</dd>{% endif %}
+</dl>
 {% if can_run %}
-<form method="post" action="/routers/bbox/diagnose">
+<form class="form" method="post" action="/routers/bbox/diagnose">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise une lecture réseau vers cette cible, sans modifier ses réglages.</label></p>
-<button type="submit">Lancer le diagnostic Bbox</button>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise une lecture réseau vers cette cible, sans modifier ses réglages.</span></label>
+<div class="acts"><button type="submit">Lancer le diagnostic Bbox</button><a class="btn" href="/routers/bbox">Ouvrir l'inventaire administrateur Bbox</a></div>
 </form>
 <p class="note">Au maximum trois lectures, sans mot de passe. Attendre 10 secondes entre deux diagnostics.</p>
+{% else %}
+<div class="acts"><a class="btn" href="/routers/bbox">Ouvrir l'inventaire administrateur Bbox</a></div>
 {% endif %}
-{% if error %}<p role="alert" class="badge bad">Diagnostic impossible. Vérifiez la cible autorisée, sa disponibilité et la confiance TLS. Aucun résultat de blocage n'est confirmé.</p>{% endif %}
 {% if rows %}
-<div class="panel table-scroll"><table>
+<div class="scroll" role="region" aria-label="Résultats du diagnostic" tabindex="0"><table>
 <caption>Résultats des points de lecture effectivement interrogés</caption>
 <thead><tr><th scope="col">Point de lecture</th><th scope="col">Résultat</th></tr></thead>
 <tbody>{% for row in rows %}<tr><td><code>{{ row.path }}</code></td><td>{{ row.label }}</td></tr>{% endfor %}</tbody>
 </table></div>
 <p class="note">Un accès refusé n'est pas une absence de règles. Un point accessible ne prouve pas qu'un appareil peut être bloqué.</p>
 {% endif %}
-<h2>Livebox 5</h2>
-<p><a href="/routers/livebox">Ouvrir la lecture Livebox 5</a></p>
-<p>Lecture administrateur distincte du Wi-Fi. Blocage et déblocage indisponibles.</p>
-<p class="note">Aucune lecture au simple affichage de cette page. Aucun rafraîchissement automatique, blocage ou modification des règles d'accès.</p>
+</div>
+</section>
+{% include "router_control_status.html" %}
 {% endblock %}

@@ -1,102 +1,124 @@
 {% extends "base.html" %}
-{% from "presentation.html" import local_time %}
+{% from "presentation.html" import local_time, validation, notification, device_types_fr, events_fr %}
 {% from "device_information.html" import mac_note, information_guide %}
-{% block title %}Appareil · Home Network Tracker{% endblock %}
+{% from "icons.html" import icon %}
+{% set section = 'devices' %}
+{% block title %}{{ device['alias'] or device['hostname'] or ('Appareil n°' ~ device['id']) }} · Home Network Tracker{% endblock %}
 {% block content %}
-{% set types = {'computer': 'Ordinateur', 'phone': 'Téléphone', 'network': 'Équipement réseau', 'iot': 'Objet connecté', 'tv': 'Télévision', 'nas': 'NAS', 'camera': 'Caméra', 'other': 'Autre'} %}
-{% set statuses = {'known': 'Reconnu', 'unknown': 'À valider', 'to_confirm': 'À confirmer', 'ignored': 'Ignoré'} %}
-<p><a href="/">← Tous les appareils</a></p>
-<p class="eyebrow">FICHE APPAREIL</p>
+{% set review = device['status'] in ['unknown', 'to_confirm'] %}
+{% set fing = device['fing_source'] is defined and device['fing_source'] %}
+<p class="crumb"><a href="/">Appareils</a></p>
+<div class="head" data-panel>
 <h1>{{ device['alias'] or device['hostname'] or ('Appareil n°' ~ device['id']) }}</h1>
-<p class="lede">Identité, observations et historique enregistrés localement. Horaires affichés à l'heure de Paris.</p>
-<h2>Identité et repères</h2>
-<dl>
-<dt>Nom personnalisé</dt><dd>{{ device['alias'] or 'Non renseigné' }}</dd>
-<dt>Nom réseau annoncé</dt><dd>{{ device['hostname'] or 'Non renseigné' }}</dd>
-<dt>Type renseigné</dt><dd>{{ types.get(device['device_type'], 'Non renseigné') }}</dd>
-<dt>Fabricant réseau (interface)</dt><dd>{{ device['vendor'] or 'Non renseigné' }}</dd>
-<dt>Modèle selon Fing</dt><dd>{% if device['fing_source'] is defined and device['fing_source'] %}{{ device['fing_model'] or 'Non identifié' }} (déclaration enregistrée, non vérifiée){% else %}Aucune identification Fing enregistrée pour cette fiche.{% endif %} <a href="/identification/fing">Consulter les modèles fournis par Fing (optionnel)</a>.</dd>
-<dt>Adresse MAC</dt><dd><code>{{ device['mac'] }}</code>{{ mac_note(device['is_randomized_mac']) }}</dd>
-<dt>Validation personnelle</dt><dd><span class="badge">{{ statuses.get(device['status'], 'Non classé') }}</span></dd>
-<dt>Première observation enregistrée</dt><dd>{{ local_time(device['first_seen']) }}</dd>
-<dt>Dernière observation enregistrée</dt><dd>{{ local_time(device['last_seen']) }}</dd>
-</dl>
-<p class="note">Le fabricant réseau ne garantit ni la marque commerciale ni le modèle. Une validation personnelle n'est pas une authentification. Une observation ne prouve pas une présence actuelle.</p>
-{% if device['fing_source'] is defined and device['fing_source'] %}
-<section aria-labelledby="fing-report-title">
-<h2 id="fing-report-title">Identification Fing enregistrée</h2>
-<dl>
-<dt>Source</dt><dd>API locale Fing · déclaration non vérifiée indépendamment</dd>
-<dt>Nom déclaré par Fing</dt><dd>{{ device['fing_name'] or 'Non identifié' }}</dd>
-<dt>Fabricant déclaré par Fing</dt><dd>{{ device['fing_manufacturer'] or 'Non identifié' }}</dd>
-<dt>Modèle déclaré par Fing</dt><dd>{{ device['fing_model'] or 'Non identifié' }}</dd>
-<dt>Catégorie déclarée par Fing</dt><dd>{{ device['fing_type'] or 'Non identifié' }}</dd>
-<dt>Récupération API · Paris</dt><dd>{{ local_time(device['fing_retrieved_at']) }}</dd>
-<dt>Enregistrement local · Paris</dt><dd>{{ local_time(device['fing_stored_at']) }}</dd>
-<dt>IPv4 au rapprochement enregistré</dt><dd><code>{{ device['fing_matched_ip'] }}</code></dd>
-</dl>
-<p class="note">Données historiques : ni preuve de présence actuelle, ni date du dernier scan. L'IP affichée est celle du rapprochement au stockage, pas une garantie de l'IP actuelle. Cette lecture ne contacte pas Fing et ne rafraîchit pas l'identification.</p>
-</section>
-{% endif %}
-{{ information_guide() }}
+<p class="facts">{{ device_types_fr.get(device['device_type'], 'Type non renseigné') }}, {{ validation(device['status']) }}</p>
+</div>
 {% if can_edit %}
-<section aria-labelledby="edit-title">
-<h2 id="edit-title">Modifier cet appareil</h2>
-<form method="post" action="/devices/{{ device['id'] }}/edit">
+<section class="sec" aria-labelledby="edit-title" data-panel>
+<div class="sec-h"><h2 id="edit-title">{{ 'Identifier cet appareil' if review else 'Nom et type' }}</h2>
+<p>« Reconnu » est votre classement personnel, pas une authentification par le réseau.</p></div>
+<div class="sec-b">
+<form class="form row" method="post" action="/devices/{{ device['id'] }}/edit" data-edit>
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label for="alias">Nom personnalisé (120 caractères maximum)</label><br>
-<input id="alias" name="alias" maxlength="120" value="{{ device['alias'] or '' }}"></p>
-<p><label for="device-type">Type</label><br>
+<label class="field"><span>Nom personnalisé</span>
+<input id="alias" name="alias" maxlength="120" value="{{ device['alias'] or '' }}" placeholder="{{ device['hostname'] or '' }}" autocomplete="off"></label>
+<label class="field"><span>Type</span>
 <select id="device-type" name="device_type">
 <option value="">Non renseigné</option>
 {% for kind in device_types %}
-<option value="{{ kind }}"{% if device['device_type'] == kind %} selected{% endif %}>{{ types.get(kind, 'Autre') }}</option>
+<option value="{{ kind }}"{% if device['device_type'] == kind %} selected{% endif %}>{{ device_types_fr.get(kind, 'Autre') }}</option>
 {% endfor %}
-</select></p>
-{% if device['status'] not in ['known', 'ignored'] %}
-<p><label><input type="checkbox" name="mark_known" value="yes"> Marquer comme connu</label></p>
+</select></label>
+<div class="acts">
+{% if review %}
+<button class="main" type="submit" name="mark_known" value="yes">Enregistrer et reconnaître</button>
+<button type="submit">Enregistrer seulement</button>
+{% else %}
+<button type="submit">Enregistrer</button>
 {% endif %}
-<p class="note">Un statut connu est un classement manuel, pas une authentification.</p>
-<button type="submit">Enregistrer les modifications</button>
+</div>
 </form>
+</div>
 </section>
 {% elif device['merged_into'] is none %}
-<p class="note">Configure un jeton API pour activer les modifications, même en local.</p>
+<div class="notice" data-panel><p>Configurez un jeton API pour activer les modifications, même en local.</p></div>
 {% endif %}
 {% include "history.html" %}
-<h2>Dernières observations et mesures</h2>
-<p class="note">Les 25 enregistrements les plus récents sont affichés ici. Une découverte issue du cache n'est pas un test de joignabilité.</p>
-<div class="panel table-scroll" role="region" aria-label="Observations et mesures" tabindex="0">
+<section class="sec" aria-labelledby="identity-title" data-panel>
+<div class="sec-h"><h2 id="identity-title">Identité</h2>
+<p>Le fabricant réseau décrit l'interface, pas la marque ni le modèle. Une observation ne prouve pas une présence actuelle.</p></div>
+<div class="sec-b">
+<dl class="kv">
+<dt>Nom réseau annoncé</dt><dd>{{ device['hostname'] or 'Non renseigné' }}</dd>
+<dt>Dernière IP relevée</dt><dd>{% set seen_ip = (sightings|selectattr('ip')|map(attribute='ip')|list)[:1] %}{% if seen_ip %}<code data-copy>{{ seen_ip[0] }}</code>{% else %}Non renseignée{% endif %}</dd>
+<dt>Adresse MAC</dt><dd><code data-copy>{{ device['mac'] }}</code>{{ mac_note(device['is_randomized_mac']) }}</dd>
+<dt>Fabricant réseau (interface)</dt><dd>{{ device['vendor'] or 'Non renseigné' }}</dd>
+<dt>Première observation</dt><dd>{{ local_time(device['first_seen']) }}</dd>
+<dt>Dernière observation</dt><dd>{{ local_time(device['last_seen']) }}</dd>
+{% if not fing %}<dt>Modèle selon Fing</dt><dd>Aucune identification Fing enregistrée pour cette fiche. <a href="/identification/fing">Consulter les modèles fournis par Fing (optionnel)</a></dd>{% endif %}
+</dl>
+</div>
+</section>
+{% if fing %}
+<section class="sec" aria-labelledby="fing-report-title" data-panel>
+<div class="sec-h"><h2 id="fing-report-title">Identification Fing enregistrée</h2>
+<p>API locale Fing, déclaration non vérifiée indépendamment. Ni preuve de présence actuelle, ni date du dernier scan.</p></div>
+<div class="sec-b">
+<dl class="kv">
+<dt>Nom déclaré</dt><dd>{{ device['fing_name'] or 'Non identifié' }}</dd>
+<dt>Fabricant déclaré</dt><dd>{{ device['fing_manufacturer'] or 'Non identifié' }}</dd>
+<dt>Modèle déclaré</dt><dd>{{ device['fing_model'] or 'Non identifié' }}</dd>
+<dt>Catégorie déclarée</dt><dd>{{ device['fing_type'] or 'Non identifié' }}</dd>
+<dt>Récupération API</dt><dd>{{ local_time(device['fing_retrieved_at']) }}</dd>
+<dt>Enregistrement local</dt><dd>{{ local_time(device['fing_stored_at']) }}</dd>
+<dt>IPv4 au rapprochement</dt><dd><code>{{ device['fing_matched_ip'] }}</code></dd>
+</dl>
+<p class="note">L'IP affichée est celle du rapprochement au stockage, pas une garantie de l'IP actuelle. Cette lecture ne contacte pas Fing. <a href="/identification/fing">Consulter les modèles fournis par Fing (optionnel)</a></p>
+</div>
+</section>
+{% endif %}
+<section class="sec" aria-labelledby="device-events-title">
+<div class="sec-h"><h2 id="device-events-title">Événements de cet appareil</h2><p>Les 25 plus récents, heures de Paris.</p></div>
+<div class="sec-b">
+{% if events %}
+<div class="scroll" role="region" aria-label="Événements de cet appareil" tabindex="0">
 <table>
-<thead><tr><th scope="col">Source</th><th scope="col">IP</th><th scope="col">Résultat</th><th scope="col">Latence (ms)</th><th scope="col">Perte (%)</th><th scope="col">Date · Paris</th></tr></thead>
+<thead><tr><th scope="col">Date</th><th scope="col">Événement</th><th scope="col">Détails techniques</th><th scope="col">Notification</th></tr></thead>
+<tbody>
+{% for e in events %}
+<tr><td>{{ local_time(e['created_at']) }}</td><td><span title="{{ e['kind'] }}">{{ events_fr.get(e['kind'], 'Événement réseau') }}</span></td><td>{% if e['details'] %}<code>{{ e['details'] }}</code>{% else %}<span class="muted">Aucun</span>{% endif %}</td><td class="muted">{{ notification(e['statuses']) }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}<p>Aucun événement enregistré pour cet appareil.</p>{% endif %}
+</div>
+</section>
+<section class="sec" aria-labelledby="sightings-title">
+<div class="sec-h"><h2 id="sightings-title">Dernières observations et mesures</h2><p>Les 25 enregistrements les plus récents. Une découverte issue du cache n'est pas un test de joignabilité.</p></div>
+<div class="sec-b">
+{% if sightings %}
+<div class="scroll tall" role="region" aria-label="Observations et mesures" tabindex="0">
+<table>
+<thead><tr><th scope="col">Date</th><th scope="col">Source</th><th scope="col">Résultat</th><th scope="col" class="num">Latence (ms)</th><th scope="col" class="num">Perte (%)</th><th scope="col">IP</th></tr></thead>
 <tbody>
 {% for s in sightings %}
 <tr>
-<td>{{ 'Test ICMP' if s['source'] == 'ping' else 'Observation du cache' if s['source'] == 'discovery' else 'Autre observation' }}</td>
-<td>{{ s['ip'] or 'Non renseignée' }}</td>
-<td>{% if s['source'] != 'ping' %}Présence non vérifiée{% elif s['online'] is none %}Résultat indisponible{% elif s['online'] %}Réponse ICMP reçue{% else %}Sans réponse ICMP{% endif %}</td>
-<td>{{ s['latency_ms'] if s['source'] == 'ping' and s['online'] and s['latency_ms'] is not none else 'Non mesurée' }}</td>
-<td>{{ s['packet_loss_pct'] if s['source'] == 'ping' and s['packet_loss_pct'] is not none else 'Non mesurée' }}</td>
 <td>{{ local_time(s['seen_at']) }}</td>
+<td>{{ 'Test ICMP' if s['source'] == 'ping' else 'Observation du cache' if s['source'] == 'discovery' else 'Autre observation' }}</td>
+<td>{% if s['source'] != 'ping' %}Présence non vérifiée{% elif s['online'] is none %}Résultat indisponible{% elif s['online'] %}Réponse ICMP reçue{% else %}<span class="no">Sans réponse ICMP</span>{% endif %}</td>
+<td class="num">{% if s['source'] == 'ping' and s['online'] and s['latency_ms'] is not none %}{{ s['latency_ms'] }}{% else %}<span class="muted">Non mesurée</span>{% endif %}</td>
+<td class="num">{% if s['source'] == 'ping' and s['packet_loss_pct'] is not none %}{{ s['packet_loss_pct'] }}{% else %}<span class="muted">Non mesurée</span>{% endif %}</td>
+<td><code>{{ s['ip'] or 'Non renseignée' }}</code></td>
 </tr>
-{% else %}
-<tr><td class="empty" colspan="6">Aucune observation ni mesure enregistrée pour cet appareil.</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
-<h2>Événements de cet appareil</h2>
-<div class="panel table-scroll" role="region" aria-label="Événements de cet appareil" tabindex="0">
-<table>
-<thead><tr><th scope="col">Date · Paris</th><th scope="col">Événement</th><th scope="col">Notifications</th><th scope="col">Détails techniques</th></tr></thead>
-<tbody>
-{% for e in events %}
-<tr><td>{{ local_time(e['created_at']) }}</td><td>{{ 'Nouvel appareil' if e['kind'] == 'new_device' else 'Événement réseau' }}<code class="secondary note">{{ e['kind'] }}</code></td><td>{{ 'Simulation — aucun envoi' if e['statuses'] == 'dry_run' else 'Aucune notification enregistrée' if not e['statuses'] else 'Statuts techniques ci-dessous' }}{% if e['statuses'] %}<code class="secondary note">{{ e['statuses'] }}</code>{% endif %}</td><td><code>{{ e['details'] or 'Aucun détail' }}</code></td></tr>
-{% else %}
-<tr><td class="empty" colspan="4">Aucun événement enregistré pour cet appareil.</td></tr>
-{% endfor %}
-</tbody>
-</table>
+{% else %}<p>Aucune observation ni mesure enregistrée pour cet appareil.</p>{% endif %}
 </div>
-<p><a href="/">← Retour aux appareils</a></p>
+</section>
+<section class="sec" aria-labelledby="guide-title">
+<div class="sec-h"><h2 id="guide-title">Repères de lecture</h2></div>
+<div class="sec-b prose">{{ information_guide() }}</div>
+</section>
 {% endblock %}

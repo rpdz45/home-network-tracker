@@ -1,61 +1,78 @@
 {% extends "base.html" %}
-{% from "device_information.html" import collection_summary, mac_note, information_guide %}
+{% from "device_information.html" import collection_summary, collection_notes, information_guide %}
+{% from "presentation.html" import counted, ping_state, validation, device_types_fr %}
+{% from "icons.html" import icon %}
+{% set section = 'devices' %}
 {% block title %}Appareils · Home Network Tracker{% endblock %}
 {% block content %}
-{% set labels = {'known': 'Reconnu', 'unknown': 'À valider', 'to_confirm': 'À confirmer', 'ignored': 'Ignoré'} %}
-<p class="eyebrow">TABLEAU DE BORD LOCAL</p>
-<h1>Mes appareils</h1>
-<p class="lede">Des identités lisibles et les dernières observations enregistrées, sans confondre découverte et présence actuelle.</p>
-<p><a href="/identification/fing">Compléter l'identification avec Fing (optionnel)</a></p>
-<section class="stats" aria-label="Résumé des appareils affichés">
-<div class="stat"><span class="note">Appareils affichés</span><strong>{{ devices|length }}</strong></div>
-<div class="stat"><span class="note">À valider ou confirmer</span><strong>{{ (devices|selectattr('status', 'equalto', 'unknown')|list|length) + (devices|selectattr('status', 'equalto', 'to_confirm')|list|length) }}</strong></div>
-<div class="stat"><span class="note">Avec un résultat ICMP enregistré</span><strong>{{ devices|rejectattr('ping_online', 'equalto', none)|list|length }}</strong></div>
-</section>
-<section aria-label="Fraîcheur des observations">
+{% set lanes = strips|default(none) %}
+{% set lane_map = lanes.by_device if lanes else {} %}
+<div class="head">
+<h1>Appareils</h1>
 {{ collection_summary(health) }}
-<p class="badge {{ 'ok' if monitoring_enabled else 'warn' }}">Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}</p>
-<p class="note">La configuration ne prouve pas que la boucle de suivi fonctionne actuellement. Sans nouvelle collecte réussie, les observations vieillissent, même si cette page reste ouverte.</p>
-</section>
-{% include "collector_problems.html" %}
-{{ information_guide() }}
-<div class="panel table-scroll" role="region" aria-label="Liste des appareils" tabindex="0">
-<table>
-<thead><tr><th scope="col">Appareil</th><th scope="col">Adresses observées</th><th scope="col">Marque et modèle déclarés (Fing)</th><th scope="col">Fabricant réseau (interface)</th><th scope="col">Validation personnelle</th><th scope="col">Dernier résultat ICMP enregistré</th><th scope="col">Dernière observation enregistrée</th></tr></thead>
+</div>
+<div class="work" id="work">
+<div class="list" data-list data-noun="appareil">
+<div class="tools">
+<label class="search">{{ icon('search') }}<input type="search" data-search placeholder="Nom, adresse, fabricant" aria-label="Rechercher un appareil" autocomplete="off" spellcheck="false"><kbd>/</kbd></label>
+<div class="filters" role="group" aria-label="Filtrer les appareils">
+<button type="button" data-filter="" aria-pressed="true">Tous <span></span></button>
+<button type="button" data-filter="review" aria-pressed="false">À valider <span></span></button>
+<button type="button" data-filter="no" aria-pressed="false">Sans réponse <span></span></button>
+<button type="button" data-filter="na" aria-pressed="false">Non mesurés <span></span></button>
+</div>
+</div>
+<table class="devices">
+<thead><tr>
+<th scope="col" class="c-name" data-sort="name">Appareil</th>
+<th scope="col" class="c-addr" data-sort="addr">Adresses</th>
+<th scope="col" class="c-lane"><span class="lane-t">24 dernières heures</span>{% if lanes %}<span class="axis" data-axis data-start="{{ lanes.start }}" data-minutes="{{ lanes.minutes }}"><span>{{ (lanes.start|paris_datetime)[:5] }}</span><span>{{ (lanes.middle|paris_datetime)[:5] }}</span><span>{{ (lanes.end|paris_datetime)[:5] }}</span></span>{% endif %}</th>
+<th scope="col" class="c-ping" data-sort="ping">Dernier ping</th>
+<th scope="col" class="c-seen" data-sort="seen" aria-sort="descending">Observé</th>
+<th scope="col" class="c-valid" data-sort="valid">Validation</th>
+</tr></thead>
 <tbody>
 {% for d in devices %}
 {% set fing_name = d['fing_name']|default(none) %}
-<tr>
-<td>
-<a class="device-name" href="/devices/{{ d['id'] }}">{{ d['alias'] or d['hostname'] or fing_name or ('Appareil n°' ~ d['id']) }}</a>
-{% if d['alias'] %}<span class="secondary note">Alias personnel</span>{% endif %}
-{% if d['hostname'] %}<span class="secondary note">Nom réseau : {{ d['hostname'] }}</span>{% endif %}
-{% if not d['alias'] and not d['hostname'] and not fing_name %}<span class="secondary note">Nom à renseigner</span>{% endif %}
-</td>
-<td>{{ d['ip'] or 'IP non renseignée' }}<code class="secondary">{{ d['mac'] }}</code>{{ mac_note(d['is_randomized_mac']) }}</td>
-<td>
-{% if d['fing_source']|default(none) %}
-<span class="secondary">Marque / fabricant déclaré : {{ d['fing_manufacturer']|default(none) or 'Non identifié' }}</span>
-<span class="secondary">Modèle : {{ d['fing_model']|default(none) or 'Non identifié' }}</span>
-<span class="secondary">Nom déclaré : {{ fing_name or 'Non identifié' }}</span>
-<span class="secondary note">Source : Fing — déclaration historique, non vérifiée indépendamment</span>
-<span class="secondary note">Récupération API : {{ d['fing_retrieved_at']|default(none)|paris_datetime }}</span>
-{% else %}
-<span class="note">Aucune identification enregistrée</span>
-{% endif %}
-</td>
-<td>{{ d['vendor'] or 'Non renseigné' }}</td>
-<td><span class="badge {{ 'ok' if d['status'] == 'known' else 'warn' if d['status'] in ['unknown', 'to_confirm'] else '' }}">{{ labels.get(d['status'], 'Non classé') }}</span></td>
-<td>{% if d['ping_online'] is none %}<span class="note">Pas encore mesuré</span>{% elif d['ping_online'] %}<span class="badge ok">Réponse reçue</span>{% else %}<span class="badge warn">Sans réponse</span>{% endif %}</td>
-<td>{{ d['last_seen']|paris_datetime }}<span class="secondary note">Heure de Paris — pas une preuve de présence actuelle</span></td>
+{% set fing = d['fing_source']|default(none) %}
+{% set name = d['alias'] or d['hostname'] or fing_name or ('Appareil n°' ~ d['id']) %}
+{% set lane = lane_map.get(d['id']) %}
+{% set state = 'na' if d['ping_online'] is none else 'ok' if d['ping_online'] else 'no' %}
+{% set review = d['status'] in ['unknown', 'to_confirm'] %}
+<tr data-id="{{ d['id'] }}" data-tags="{{ state }}{% if review %} review{% endif %}" data-ping="{{ {'ok': 0, 'no': 1, 'na': 2}[state] }}" data-seen="{{ loop.revindex }}" data-valid="{{ {'unknown': 0, 'to_confirm': 1, 'known': 2, 'ignored': 3}.get(d['status'], 4) }}" data-addr="{{ d['ip'] or '' }}">
+<td class="c-name"><div class="who">{{ icon(d['device_type']|default(none) or 'none') }}<span class="id"><a class="device-name" href="/devices/{{ d['id'] }}">{{ name }}</a>
+<span class="sub">{% if d['alias'] and d['hostname'] %}{{ d['hostname'] }}, {% endif %}{% if not d['alias'] and not d['hostname'] and not fing_name %}Nom à renseigner, {% endif %}<span title="Fabricant réseau (interface)">{{ d['vendor'] or 'fabricant réseau inconnu' }}</span></span>
+{% if fing %}<span class="sub">Selon Fing, non vérifié : {{ [d['fing_manufacturer']|default(none), d['fing_model']|default(none)]|select|join(' ') or 'modèle non identifié' }}</span>{% endif %}</span></div></td>
+<td class="c-addr">{% if d['ip'] %}<code data-copy>{{ d['ip'] }}</code>{% else %}<span class="muted">IP non renseignée</span>{% endif %}<span class="sub"><code data-copy>{{ d['mac'] }}</code>{% if d['is_randomized_mac'] %} <span aria-hidden="true">locale</span><span class="vh">Adresse MAC locale (privée possible), ce n'est pas un signe d'intrusion.</span>{% endif %}</span></td>
+<td class="c-lane">{% if lane %}<svg class="lane" data-codes="{{ lane.codes }}" viewBox="0 0 96 20" preserveAspectRatio="none" role="img" aria-label="{{ counted(lane.replies, 'réponse') }} sur {{ counted(lane.count, 'mesure') }} en 24 heures"><path class="ok" d="{{ lane.reply_path }}"/><path class="no" d="{{ lane.no_reply_path }}"/></svg>{% else %}<span class="muted">Aucune mesure</span>{% endif %}</td>
+<td class="c-ping">{{ ping_state(d['ping_online']) }}</td>
+<td class="c-seen"><time>{{ d['last_seen']|paris_datetime }}</time></td>
+<td class="c-valid">{{ validation(d['status']) }}</td>
 </tr>
 {% else %}
-<tr><td class="empty" colspan="7">Aucun appareil enregistré. Lancez une découverte locale pour alimenter cette liste.</td></tr>
+<tr><td class="empty" colspan="6">Aucun appareil enregistré. Lancez une découverte locale pour alimenter cette liste.</td></tr>
 {% endfor %}
 </tbody>
 </table>
+<p class="empty" data-empty hidden></p>
+<ul class="legend" aria-label="Lecture de la bande sur 24 heures">
+<li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 5h18v11h-18z"/></svg>réponse au ping</li>
+<li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 10h18v6h-18z"/></svg>réponses partielles</li>
+<li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="no" d="M0 13h18v3h-18z"/></svg>sans réponse</li>
+<li>vide : aucune mesure</li>
+</ul>
 </div>
-<p class="note">Jusqu'à 500 appareils sont affichés ; les compteurs portent sur cette liste, pas sur un inventaire exhaustif du réseau.
-Les résultats ICMP sont historiques. Une absence de réponse ne prouve pas une déconnexion, et une réponse ne prouve pas l'identité d'un appareil.</p>
-<p class="note">Les informations Fing proviennent uniquement des rapports déjà enregistrés. Ouvrir cette page ne lance ni scan, ni lecture Fing, ni stockage. Le fabricant réseau n'est pas une identification du modèle du produit.</p>
+<aside class="panel" id="panel" aria-label="Fiche de l'appareil" hidden></aside>
+</div>
+<section class="sec" aria-labelledby="reading-title">
+<div class="sec-h"><h2 id="reading-title">Lire cette liste</h2><p>Une découverte enregistrée n'est pas une présence actuelle.</p></div>
+<div class="sec-b prose">
+{{ collection_notes(health) }}
+<p>Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}. La configuration ne prouve pas que la boucle de suivi fonctionne actuellement.</p>
+<p>Les résultats ICMP sont historiques. Une absence de réponse ne prouve pas une déconnexion, et une réponse ne prouve pas l'identité d'un appareil.</p>
+<p>Jusqu'à 500 appareils sont affichés, heures de Paris. Les compteurs portent sur cette liste, pas sur un inventaire exhaustif du réseau. Le nom, la marque et le modèle selon Fing proviennent uniquement de rapports déjà enregistrés, déclarations historiques non vérifiées indépendamment.</p>
+{{ information_guide() }}
+</div>
+</section>
+{% include "collector_problems.html" %}
 {% endblock %}

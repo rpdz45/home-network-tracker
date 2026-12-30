@@ -82,8 +82,10 @@ La page finale ne renvoie pas de champ de confirmation ni l'identifiant de
 session. Les champs caches CSRF et jeton restent presents aux etapes necessaires.
 
 Les erreurs HTTP gardent leur rendu hors de ce template. La CSP impose
-default-src 'none', style-src 'unsafe-inline', form-action 'self', base-uri 'none'
-et frame-ancestors 'none'. Les pages ont no-store, no-referrer et nosniff.
+default-src 'none' et n'autorise que les scripts, styles et polices de
+l'application, sans code en ligne ; form-action 'self', base-uri 'none' et
+frame-ancestors 'none' sont conserves. Les pages ont no-store, nosniff et
+Referrer-Policy same-origin.
 Dans create_app, le middleware applique aussi les en-tetes aux refus HTTP testes.
 Un montage isole doit proteger ses erreurs : les en-tetes des seules pages de
 succes ne suffisent pas.

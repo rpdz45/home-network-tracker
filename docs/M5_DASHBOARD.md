@@ -6,7 +6,7 @@ Après installation et configuration d’allowed_subnets : nettracker init-db --
 
 ## Pages et modifications
 
-/ affiche jusqu’à 500 appareils non fusionnés, la fraîcheur de la découverte et les cinq derniers problèmes de collecte (état et catégorie sans détail brut). Cet historique ne prouve pas une panne actuelle et ne déclenche aucune action ; voir [M3_HEALTH.md](M3_HEALTH.md#problèmes-récents-dans-le-dashboard). /devices/{id} affiche la fiche, les 25 dernières observations et événements, le formulaire et le graphique temporel. /events liste les 100 événements récents. /login accepte le jeton partagé.
+/ affiche jusqu’à 500 appareils non fusionnés, la fraîcheur de la découverte et les cinq derniers problèmes de collecte (état et catégorie sans détail brut). Cet historique ne prouve pas une panne actuelle et ne déclenche aucune action ; voir [M3_HEALTH.md](M3_HEALTH.md#problèmes-récents-dans-le-dashboard). /devices/{id} affiche la fiche, les 25 dernières observations et événements, le formulaire et le graphique temporel. L’interface (recherche, filtres, panneau latéral, clavier) est décrite dans [DASHBOARD_INTERFACE.md](DASHBOARD_INTERFACE.md). /events liste les 100 événements récents. /login accepte le jeton partagé.
 
 Sans jeton configuré, les pages restent consultables sur loopback mais les écritures sont refusées (403). Avec NETTRACKER_API_TOKEN configuré, les pages exigent Bearer ou le cookie HttpOnly/SameSite=Strict de /login. Sans identifiants : redirection /login ; Bearer incorrect : 401. Une exposition hors loopback est refusée par la configuration sans jeton.
 
@@ -20,9 +20,9 @@ Sans sonde, disponibilité inconnue et ratio absent. Le ratio réponses/sondes n
 
 ## Sécurité et limites
 
-GET utilise query_only ; les écritures passent par une connexion dédiée après authentification, contrôle Origin/Sec-Fetch-Site et jeton CSRF HMAC par appareil. Formulaires URL-encodés limités à 4096 octets/quatre champs ; champs inconnus, répétés et invalides refusés. Le jeton d’authentification n’est pas injecté dans le HTML. Jinja échappe les valeurs. CSP, nosniff, no-referrer et no-store sont conservés ; /docs et /openapi.json désactivés.
+GET utilise query_only ; les écritures passent par une connexion dédiée après authentification, contrôle Origin/Sec-Fetch-Site et jeton CSRF HMAC par appareil. Formulaires URL-encodés limités à 4096 octets/quatre champs ; champs inconnus, répétés et invalides refusés. Le jeton d’authentification n’est pas injecté dans le HTML. Jinja échappe les valeurs. CSP, nosniff et no-store sont conservés ; la CSP n’autorise que les scripts, styles et polices servis par l’application, sans code en ligne. Referrer-Policy vaut same-origin : avec no-referrer, Chromium envoie « Origin: null » sur les formulaires, que le contrôle d’origine refuse ; /docs et /openapi.json désactivés.
 
-Un seul jeton partagé, cookie contenant ce jeton, durée de 8 heures et aucune limitation des essais de connexion. HTTP reste en clair : réseau de confiance ou proxy TLS géré par le propriétaire. Un redémarrage invalide les formulaires CSRF ouverts ; pas de coordination des clés multi-worker. Les proxys réécrivant origine/préfixe peuvent nécessiter une adaptation. Le résultat temporel est borné à 96 agrégats, sans benchmark SQL sur gros historique. Pas de pagination des listes ni de validation navigateur/mobile ou LAN annoncée.
+Un seul jeton partagé, cookie contenant ce jeton, durée de 8 heures et aucune limitation des essais de connexion. HTTP reste en clair : réseau de confiance ou proxy TLS géré par le propriétaire. Un redémarrage invalide les formulaires CSRF ouverts ; pas de coordination des clés multi-worker. Les proxys réécrivant origine/préfixe peuvent nécessiter une adaptation. Le résultat temporel est borné à 96 agrégats, sans benchmark SQL sur gros historique. Pas de pagination des listes ni de validation LAN annoncée ; vérifications navigateur limitées à Chromium.
 
 ## Tests
 

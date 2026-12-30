@@ -1,4 +1,19 @@
-{# Display local time while preserving the source instant for DST ambiguity. #}
+{# Shared display helpers. Local time keeps the source instant for DST ambiguity. #}
+{% set device_types_fr = {'computer': 'Ordinateur', 'phone': 'Téléphone', 'network': 'Équipement réseau', 'iot': 'Objet connecté', 'tv': 'Télévision', 'nas': 'NAS', 'camera': 'Caméra', 'other': 'Autre'} %}
+{% set statuses_fr = {'known': 'Reconnu', 'unknown': 'À valider', 'to_confirm': 'À confirmer', 'ignored': 'Ignoré'} %}
+{% set events_fr = {'new_device': 'Nouvel appareil', 'online': 'Répond de nouveau au ping', 'offline': 'Ne répond plus au ping', 'latency_high': 'Latence élevée', 'to_confirm': 'Identité à confirmer', 'merge_suggested': 'Fusion suggérée', 'collector_stale': 'Collecte à actualiser'} %}
 {% macro local_time(value) -%}
 <time title="Horodatage source : {{ value or 'absent' }}">{{ value|paris_datetime }}</time>
 {%- endmacro %}
+{% macro ping_state(online) -%}
+{% if online is none %}<span class="ping na"><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7"/></svg>Pas encore mesuré</span>
+{% elif online %}<span class="ping ok"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.75"/></svg>Réponse reçue</span>
+{% else %}<span class="ping no"><svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.75"/></svg>Sans réponse</span>{% endif %}
+{%- endmacro %}
+{% macro validation(status) -%}
+<span class="valid{% if status in ['unknown', 'to_confirm'] %} todo{% endif %}">{{ statuses_fr.get(status, 'Non classé') }}</span>
+{%- endmacro %}
+{% macro notification(statuses) -%}
+{% if not statuses %}Aucune notification enregistrée{% elif statuses == 'dry_run' %}<span title="dry_run">Simulation, aucun envoi</span>{% else %}Statuts : <code>{{ statuses }}</code>{% endif %}
+{%- endmacro %}
+{% macro counted(number, word) %}{{ number }} {{ word }}{{ 's' if number > 1 else '' }}{% endmacro %}

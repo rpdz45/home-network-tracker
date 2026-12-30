@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Déconnexion · Home Network Tracker{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block content %}
+<h1>Se déconnecter</h1>
+<p>La session de ce navigateur sera fermée. Le jeton d'accès reste valable.</p>
+<form class="form" method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="acts"><button class="main" type="submit">Confirmer la déconnexion</button><a class="btn" href="/">Annuler</a></div>
+</form>
+{% endblock %}

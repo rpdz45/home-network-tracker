@@ -13,8 +13,8 @@ DETAIL_LIMIT = 25
 
 _VERSION_SQL = "SELECT MAX(version) FROM schema_version"
 _DEVICES_SQL = (
-    "SELECT d.id, d.mac, d.alias, d.hostname, d.vendor, d.status, d.is_randomized_mac, "
-    "d.first_seen, d.last_seen, "
+    "SELECT d.id, d.mac, d.alias, d.hostname, d.vendor, d.device_type, "
+    "d.status, d.is_randomized_mac, d.first_seen, d.last_seen, "
     "i.source AS fing_source, i.reported_name AS fing_name, "
     "i.manufacturer AS fing_manufacturer, i.model AS fing_model, "
     "i.retrieved_at AS fing_retrieved_at, "

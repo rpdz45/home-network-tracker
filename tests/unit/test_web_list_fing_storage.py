@@ -73,10 +73,11 @@ def test_list_loads_stored_report_and_preserves_alias(tmp_path: Path) -> None:
     device_id = seed(path)
     text = page(path)
     assert f'href="/devices/{device_id}">Personal alias</a>' in text
-    for value in ("Fixture model", "Reported maker", "Reported name", "Interface vendor"):
-        assert value in text
+    assert "Selon Fing, non vérifié : Reported maker Fixture model" in text
+    assert "Interface vendor" in text
+    # The personal alias wins; the reported name stays on the device page.
+    assert "Reported name" not in text
     assert "13:00 · 15/01/2026" in text
-    assert "déclaration historique, non vérifiée indépendamment" in text
     assert text.count(f'href="/devices/{device_id}"') == 1
 
 
@@ -84,7 +85,7 @@ def test_list_without_report_does_not_invent_identification(tmp_path: Path) -> N
     path = tmp_path / "missing.db"
     seed(path, saved=False)
     text = page(path)
-    assert "Aucune identification enregistrée" in text
+    assert "Selon Fing, non vérifié" not in text
     assert "Fixture model" not in text
     assert "Reported maker" not in text
     assert "Interface vendor" in text
@@ -96,7 +97,7 @@ def test_list_handles_missing_or_untrusted_model(tmp_path: Path, model: str | No
     seed(path, model=model)
     text = page(path)
     if model is None:
-        assert "Modèle : Non identifié" in text
+        assert "Selon Fing, non vérifié : Reported maker<" in text
     else:
         assert model not in text
         assert "&lt;script&gt;fixture()&lt;/script&gt;" in text
@@ -120,4 +121,4 @@ def test_list_hides_report_after_identity_change(tmp_path: Path, change: str) ->
         assert f'href="/devices/{device_id}"' not in text
     else:
         assert "Personal alias" in text
-        assert "Aucune identification enregistrée" in text
+        assert "Selon Fing, non vérifié" not in text

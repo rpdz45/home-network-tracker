@@ -4,8 +4,8 @@
 
 La liste affiche jusqu'à 500 appareils non fusionnés, des plus récemment
 observés aux plus anciens. Les compteurs portent sur cette liste, pas sur
-un inventaire exhaustif du réseau. Le tableau dispose d'un défilement
-horizontal. Les statuts de validation sont traduits sans modifier les
+un inventaire exhaustif du réseau. Sur une fenêtre étroite, chaque ligne
+devient un bloc compact, sans défilement horizontal. Les statuts de validation sont traduits sans modifier les
 valeurs stockées.
 
 Les dates affichées utilisent le filtre `paris_datetime`. La configuration
@@ -27,19 +27,15 @@ directement dans la liste. Le nom principal suit cet ordre de priorité :
 L'alias reste prioritaire et n'est pas remplacé en base par le nom Fing.
 Le nom réseau est aussi affiché séparément lorsqu'il est renseigné.
 
-La colonne « Marque et modèle déclarés (Fing) » présente :
+Sous le nom, la liste indique la marque et le modèle déclarés, avec la mention
+« Selon Fing, non vérifié ». Le nom déclaré, la catégorie et la date de
+récupération API se lisent sur la fiche de l'appareil. Cette date n'est pas une
+preuve de fraîcheur de l'observation initiale par Fing.
 
-- la marque / le fabricant déclaré ;
-- le modèle ;
-- le nom déclaré ;
-- la source Fing et le caractère historique, non vérifié indépendamment ;
-- la date de récupération API, qui n'est pas une preuve de fraîcheur
-  de l'observation initiale par Fing.
-
-Le fabricant réseau de l'interface reste dans une colonne distincte :
-il ne suffit pas à identifier la marque ou le modèle du produit complet.
-Une valeur absente reste « Non identifié » ou « Non renseigné ». Sans
-rapport associé, la liste indique « Aucune identification enregistrée ».
+Le fabricant réseau de l'interface reste affiché séparément : il ne suffit pas
+à identifier la marque ou le modèle du produit complet. Sans rapport associé,
+la liste n'affiche rien ; la fiche indique qu'aucune identification n'est
+enregistrée.
 Les champs Fing optionnels absents ne doivent pas interrompre le rendu,
 y compris lorsque Jinja utilise `StrictUndefined`.
 
@@ -108,5 +104,5 @@ Lors d'une recette locale, vérifier avec les données déjà enregistrées :
 Aucune migration, sonde, notification, purge ou modification de
 configuration n'est ajoutée par ces changements de liste. Ils ne modifient
 pas les mécanismes d'authentification, de protection CSRF ou les en-têtes
-de sécurité. Ce guide ne décrit pas la gestion des box ni une nouvelle
-fonction de recherche dans la liste.
+de sécurité. Ce guide ne décrit pas la gestion des box. La recherche, les
+filtres et le tri sont décrits dans [DASHBOARD_INTERFACE.md](DASHBOARD_INTERFACE.md).

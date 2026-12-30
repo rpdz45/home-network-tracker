@@ -1,47 +1,58 @@
 {% extends "base.html" %}
+{% set section = 'devices' %}
 {% block title %}Identification Fing · Home Network Tracker{% endblock %}
 {% block content %}
-<p><a href="/">Retour aux appareils</a></p>
-<h1>Identification fournie par Fing</h1>
-<p>Vue complémentaire : noms, marques, modèles et catégories réellement retournés par Fing. Reconnaissance non vérifiée indépendamment.</p>
-{% if not enabled %}<p>Lecture Fing désactivée par défaut.</p>{% endif %}
-{% if not has_key %}<p>Clé API Fing locale absente ou invalide côté serveur.</p>{% endif %}
-{% if not has_token %}<p>Configurer un jeton de connexion au dashboard pour cette lecture.</p>{% endif %}
-{% if can_read %}
-<form method="post" action="/identification/fing/read">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'ai configuré Fing et vérifié ses paramètres de confidentialité. J'autorise la lecture de son API locale et le rapprochement avec mon inventaire.</label></p>
-<button type="submit">Lire les identifications Fing</button>
-</form>
-<p class="note">Aucune clé dans le formulaire. Attendre 60 secondes entre tentatives. Notre connecteur ne demande aucun nouveau scan ; Fing peut collecter de son côté.</p>
-{% endif %}
-{% if error %}<p role="alert">Lecture, rapprochement ou stockage impossible. Vérifiez localement la base migrée, Fing et sa configuration. Pour réessayer le stockage, refaites une lecture. Aucun détail technique privé n'est affiché.</p>{% endif %}
+<p class="crumb"><a href="/">Appareils</a></p>
+<div class="head"><h1>Identification fournie par Fing</h1></div>
+<p class="lede">Noms, marques, modèles et catégories réellement retournés par Fing. Reconnaissance non vérifiée indépendamment.</p>
+{% if error %}<p role="alert" class="notice bad">Lecture, rapprochement ou stockage impossible. Vérifiez localement la base migrée, Fing et sa configuration. Pour réessayer le stockage, refaites une lecture. Aucun détail technique privé n'est affiché.</p>{% endif %}
 {% if summary is not none %}
-<p role="status">Stockage terminé : {{ summary.stored }} identification(s) enregistrée(s), {{ summary.unchanged }} inchangée(s), {{ summary.unmatched }} sans correspondance actuelle.</p>
-<p>Les alias, statuts de confiance et observations sont conservés. Aucun nouveau scan n'a été demandé.</p>
+<div class="notice good"><p role="status">Stockage terminé. Identifications enregistrées : {{ summary.stored }}, inchangées : {{ summary.unchanged }}, sans correspondance actuelle : {{ summary.unmatched }}.</p>
+<p>Les alias, statuts de confiance et observations sont conservés. Aucun nouveau scan n'a été demandé.</p></div>
 {% endif %}
 {% if loaded %}
+<section class="wide" aria-labelledby="results-title">
+<h2 id="results-title">Résultat de la lecture</h2>
 <p>Données récupérées le {{ retrieved_at|paris_datetime }} (heure de Paris). Ce n'est pas la date du dernier scan ni une preuve de présence actuelle.</p>
-<p>{{ rows|length }} appareil(s) admissible(s), {{ excluded }} écarté(s) sans IPv4 dans le périmètre. Le rapprochement utilise les 500 fiches non fusionnées les plus récemment observées au maximum.</p>
-<div class="panel table-scroll"><table>
-<caption>Source : API locale Fing. Les champs absents restent « Non identifié ».</caption>
-<thead><tr><th scope="col">Fiche locale / ton nom</th><th scope="col">Nom selon Fing</th><th scope="col">Fabricant selon Fing</th><th scope="col">Modèle selon Fing</th><th scope="col">Catégorie selon Fing</th><th scope="col">Adresses</th><th scope="col">État et rapprochement</th></tr></thead>
+<p>Appareils admissibles : {{ rows|length }}. Écartés faute d'IPv4 dans le périmètre : {{ excluded }}. Le rapprochement utilise les 500 fiches non fusionnées les plus récemment observées au maximum.</p>
+<div class="scroll" role="region" aria-label="Identifications Fing" tabindex="0"><table>
+<caption>Source : API locale Fing. Les champs absents restent « Non identifié ».</caption>
+<thead><tr><th scope="col">Fiche locale</th><th scope="col">Nom selon Fing</th><th scope="col">Fabricant selon Fing</th><th scope="col">Modèle selon Fing</th><th scope="col">Catégorie selon Fing</th><th scope="col">Adresses</th><th scope="col">État et rapprochement</th></tr></thead>
 <tbody>{% for row in rows %}<tr>
-<td>{% if row.local_id is not none %}<a href="/devices/{{ row.local_id }}">Appareil n°{{ row.local_id }}</a><span class="secondary">{{ row.local_name }}</span>{% else %}Aucune fiche liée{% endif %}</td>
+<td>{% if row.local_id is not none %}<a href="/devices/{{ row.local_id }}">Appareil n°{{ row.local_id }}</a><span class="sub">{{ row.local_name }}</span>{% else %}Aucune fiche liée{% endif %}</td>
 <td>{{ row.name }}</td><td>{{ row.manufacturer }}</td><td>{{ row.model }}</td><td>{{ row.device_type }}</td>
-<td>{% for ip in row.addresses %}<code class="secondary">{{ ip }}</code>{% endfor %}<code class="secondary">{{ row.mac }}</code></td>
-<td>{{ row.state }}<span class="secondary">{{ row.association }}</span></td>
+<td>{% for ip in row.addresses %}<code class="line">{{ ip }}</code>{% endfor %}<code class="line">{{ row.mac }}</code></td>
+<td>{{ row.state }}<span class="sub">{{ row.association }}</span></td>
 </tr>{% else %}<tr><td colspan="7">Aucun appareil admissible retourné.</td></tr>{% endfor %}</tbody>
 </table></div>
 {% if preview_token %}
-<form method="post" action="/identification/fing/store">
+<form class="form" method="post" action="/identification/fing/store">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="preview" value="{{ preview_token }}">
-<p><label><input type="checkbox" name="confirm" value="yes" required> J'autorise la conservation locale de ces identifications déclarées par Fing, sans validation indépendante.</label></p>
-<button type="submit">Enregistrer les correspondances dans SQLite</button>
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'autorise la conservation locale de ces identifications déclarées par Fing, sans validation indépendante.</span></label>
+<div class="acts"><button class="main" type="submit">Enregistrer les correspondances dans SQLite</button></div>
 </form>
 <p class="note">Aperçu à usage unique, valable au plus dix minutes. Une nouvelle lecture remplace l'aperçu précédent, y compris dans un autre onglet. Les correspondances MAC/IP sont revérifiées au stockage.</p>
 {% endif %}
+</section>
+{% endif %}
+<section class="sec" aria-labelledby="fing-title">
+<div class="sec-h"><h2 id="fing-title">Lire l'API locale</h2><p>Le connecteur ne demande aucun nouveau scan ; Fing peut collecter de son côté.</p></div>
+<div class="sec-b">
+<dl class="kv">
+<dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture Fing désactivée par défaut.{% endif %}</dd>
+<dt>Clé API</dt><dd>{% if has_key %}Présente côté serveur{% else %}Clé API Fing locale absente ou invalide côté serveur.{% endif %}</dd>
+{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton de connexion au dashboard pour cette lecture.</dd>{% endif %}
+</dl>
+{% if can_read %}
+<form class="form" method="post" action="/identification/fing/read">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label class="check"><input type="checkbox" name="confirm" value="yes" required><span>J'ai configuré Fing et vérifié ses paramètres de confidentialité. J'autorise la lecture de son API locale et le rapprochement avec mon inventaire.</span></label>
+<div class="acts"><button type="submit"{% if not loaded %} class="main"{% endif %}>Lire les identifications Fing</button></div>
+</form>
+<p class="note">Aucune clé dans le formulaire. Attendre 60 secondes entre tentatives.</p>
 {% endif %}
 <p class="note">Aucune modification d'alias, de fabricant d'interface, de confiance ou de règles réseau. Les identifications ne sont conservées dans SQLite qu'après confirmation distincte. Le mode local sans administration Bbox reste disponible.</p>
+</div>
+</section>
 {% endblock %}
