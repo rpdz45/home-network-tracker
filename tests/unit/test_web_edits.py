@@ -15,7 +15,7 @@ CREDENTIAL = "device-edit-test-credential"
 
 
 def make_client(tmp_path: Path, *, authenticated: bool = True) -> TestClient:
-    api = {"token": CREDENTIAL} if authenticated else {}
+    api = {"token": CREDENTIAL, "require_login": True} if authenticated else {}
     settings = Settings.model_validate(
         {
             "allowed_subnets": ["192.168.1.0/24"],
@@ -31,7 +31,7 @@ def make_client(tmp_path: Path, *, authenticated: bool = True) -> TestClient:
         )
     finally:
         conn.close()
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1")
     if authenticated:
         client.headers["Authorization"] = f"Bearer {CREDENTIAL}"
     return client
@@ -66,10 +66,10 @@ def test_edit_persists_and_can_mark_known(tmp_path: Path) -> None:
         conn.close()
 
 
-def test_no_token_keeps_dashboard_readonly(tmp_path: Path) -> None:
+def test_local_use_needs_no_token_but_a_complete_form(tmp_path: Path) -> None:
     client = make_client(tmp_path, authenticated=False)
-    assert 'name="csrf"' not in client.get("/devices/1").text
-    assert client.post("/devices/1/edit", data={}).status_code == 403
+    assert client.post("/devices/1/edit", data={"csrf": "0"}).status_code == 422
+    assert client.post("/devices/1/edit", data=form(client)).status_code == 200
 
 
 def test_missing_and_wrong_authentication_cannot_write(tmp_path: Path) -> None:

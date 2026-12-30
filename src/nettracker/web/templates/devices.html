@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "device_information.html" import collection_summary, collection_notes, information_guide %}
-{% from "presentation.html" import counted, ping_state, validation, device_types_fr %}
+{% from "presentation.html" import counted, every, follow_summary, ping_state, validation, device_types_fr %}
 {% from "icons.html" import icon %}
 {% set section = 'devices' %}
 {% block title %}Appareils · Home Network Tracker{% endblock %}
@@ -9,7 +9,11 @@
 {% set lane_map = lanes.by_device if lanes else {} %}
 <div class="head">
 <h1>Appareils</h1>
+<div class="facts">
 {{ collection_summary(health) }}
+{% if follow|default(none) %}{{ follow_summary(follow) }}{% endif %}
+</div>
+<a class="btn" href="/scan">Scanner le réseau</a>
 </div>
 <div class="work" id="work">
 <div class="list" data-list data-noun="appareil">
@@ -20,6 +24,10 @@
 <button type="button" data-filter="review" aria-pressed="false">À valider <span></span></button>
 <button type="button" data-filter="no" aria-pressed="false">Sans réponse <span></span></button>
 <button type="button" data-filter="na" aria-pressed="false">Non mesurés <span></span></button>
+</div>
+<div class="views" role="group" aria-label="Affichage">
+<button type="button" data-view="" aria-pressed="true">Liste</button>
+<button type="button" data-view="carte" aria-pressed="false">Carte</button>
 </div>
 </div>
 <table class="devices">
@@ -35,27 +43,37 @@
 {% for d in devices %}
 {% set fing_name = d['fing_name']|default(none) %}
 {% set fing = d['fing_source']|default(none) %}
-{% set name = d['alias'] or d['hostname'] or fing_name or ('Appareil n°' ~ d['id']) %}
+{% set told = (summaries|default({})).get(d['id'], {}) %}
+{% set product = (declared|default({})).get(d['id']) %}
+{% set name = d['alias'] or told.get('friendly_name') or d['hostname'] or fing_name or ('Appareil n°' ~ d['id']) %}
 {% set lane = lane_map.get(d['id']) %}
+{% set role = (roles|default({})).get(d['id']) %}
 {% set state = 'na' if d['ping_online'] is none else 'ok' if d['ping_online'] else 'no' %}
 {% set review = d['status'] in ['unknown', 'to_confirm'] %}
-<tr data-id="{{ d['id'] }}" data-tags="{{ state }}{% if review %} review{% endif %}" data-ping="{{ {'ok': 0, 'no': 1, 'na': 2}[state] }}" data-seen="{{ loop.revindex }}" data-valid="{{ {'unknown': 0, 'to_confirm': 1, 'known': 2, 'ignored': 3}.get(d['status'], 4) }}" data-addr="{{ d['ip'] or '' }}">
-<td class="c-name"><div class="who">{{ icon(d['device_type']|default(none) or 'none') }}<span class="id"><a class="device-name" href="/devices/{{ d['id'] }}">{{ name }}</a>
-<span class="sub">{% if d['alias'] and d['hostname'] %}{{ d['hostname'] }}, {% endif %}{% if not d['alias'] and not d['hostname'] and not fing_name %}Nom à renseigner, {% endif %}<span title="Fabricant réseau (interface)">{{ d['vendor'] or 'fabricant réseau inconnu' }}</span></span>
+<tr data-id="{{ d['id'] }}" data-type="{{ d['device_type']|default(none) or told.get('device_type') or 'none' }}"{% if role %} data-role="{{ role }}"{% endif %} data-tags="{{ state }}{% if review %} review{% endif %}" data-ping="{{ {'ok': 0, 'no': 1, 'na': 2}[state] }}" data-seen="{{ loop.revindex }}" data-valid="{{ {'unknown': 0, 'to_confirm': 1, 'known': 2, 'ignored': 3}.get(d['status'], 4) }}" data-addr="{{ d['ip'] or '' }}">
+<td class="c-name"><div class="who">{{ icon(d['device_type']|default(none) or told.get('device_type') or 'none') }}<span class="id"><a class="device-name" href="/devices/{{ d['id'] }}">{{ name }}</a>
+<span class="sub">{% if d['hostname'] and name != d['hostname'] and not product %}{{ d['hostname'] }}, {% endif %}{% if name == 'Appareil n°' ~ d['id'] %}Nom à renseigner, {% endif %}{% if product %}{% if d['hostname'] %}<span class="vh">{{ d['hostname'] }}, </span>{% endif %}<span title="Marque et modèle annoncés par l'appareil, non vérifiés">{{ product }}</span>{% else %}<span title="Fabricant réseau (interface)">{{ d['vendor'] or 'fabricant réseau inconnu' }}</span>{% endif %}</span>
 {% if fing %}<span class="sub">Selon Fing, non vérifié : {{ [d['fing_manufacturer']|default(none), d['fing_model']|default(none)]|select|join(' ') or 'modèle non identifié' }}</span>{% endif %}</span></div></td>
 <td class="c-addr">{% if d['ip'] %}<code data-copy>{{ d['ip'] }}</code>{% else %}<span class="muted">IP non renseignée</span>{% endif %}<span class="sub"><code data-copy>{{ d['mac'] }}</code>{% if d['is_randomized_mac'] %} <span aria-hidden="true">locale</span><span class="vh">Adresse MAC locale (privée possible), ce n'est pas un signe d'intrusion.</span>{% endif %}</span></td>
 <td class="c-lane">{% if lane %}<svg class="lane" data-codes="{{ lane.codes }}" viewBox="0 0 96 20" preserveAspectRatio="none" role="img" aria-label="{{ counted(lane.replies, 'réponse') }} sur {{ counted(lane.count, 'mesure') }} en 24 heures"><path class="ok" d="{{ lane.reply_path }}"/><path class="no" d="{{ lane.no_reply_path }}"/></svg>{% else %}<span class="muted">Aucune mesure</span>{% endif %}</td>
-<td class="c-ping">{{ ping_state(d['ping_online']) }}</td>
+<td class="c-ping">{{ ping_state(d['ping_online'], d['ping_ms']|default(none)) }}{% if d['ping_at']|default(none) %}<span class="sub">{{ d['ping_at']|paris_datetime }}</span>{% endif %}</td>
 <td class="c-seen"><time>{{ d['last_seen']|paris_datetime }}</time></td>
 <td class="c-valid">{{ validation(d['status']) }}</td>
 </tr>
 {% else %}
-<tr><td class="empty" colspan="6">Aucun appareil enregistré. Lancez une découverte locale pour alimenter cette liste.</td></tr>
+<tr><td class="empty" colspan="6">Aucun appareil enregistré. Lancez une découverte locale pour alimenter cette liste : <a href="/scan">scanner le réseau</a>.</td></tr>
 {% endfor %}
 </tbody>
 </table>
+<div class="map" data-map role="group" aria-label="Carte des appareils par type" hidden><svg class="wires" aria-hidden="true"></svg></div>
 <p class="empty" data-empty hidden></p>
-<ul class="legend" aria-label="Lecture de la bande sur 24 heures">
+<ul class="legend" data-map-legend aria-label="Lecture de la carte" hidden>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="ok" d="M0 10h26"/></svg>réponse au ping</li>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="no" d="M0 10h26"/></svg>sans réponse</li>
+<li><svg class="wires" viewBox="0 0 26 20" aria-hidden="true"><path class="na" d="M0 10h26"/></svg>non mesuré</li>
+<li>Les traits rangent les appareils par type. Ils ne montrent ni les câbles, ni les répéteurs.</li>
+</ul>
+<ul class="legend" data-lane-legend aria-label="Lecture de la bande sur 24 heures">
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 5h18v11h-18z"/></svg>réponse au ping</li>
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="ok" d="M0 10h18v6h-18z"/></svg>réponses partielles</li>
 <li><svg viewBox="0 0 18 20" aria-hidden="true"><path class="no" d="M0 13h18v3h-18z"/></svg>sans réponse</li>
@@ -68,7 +86,8 @@
 <div class="sec-h"><h2 id="reading-title">Lire cette liste</h2><p>Une découverte enregistrée n'est pas une présence actuelle.</p></div>
 <div class="sec-b prose">
 {{ collection_notes(health) }}
-<p>Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}. La configuration ne prouve pas que la boucle de suivi fonctionne actuellement.</p>
+{% if follow|default(none) %}<p>Tant que l'application est ouverte, les appareils du dernier réseau scanné sont mesurés {{ every(follow.interval_minutes) }}. Sur un autre réseau, rien n'est envoyé avant un scan.</p>
+{% else %}<p>Suivi configuré : {{ 'activé' if monitoring_enabled else 'désactivé' }}. La configuration ne prouve pas que la boucle de suivi fonctionne actuellement.</p>{% endif %}
 <p>Les résultats ICMP sont historiques. Une absence de réponse ne prouve pas une déconnexion, et une réponse ne prouve pas l'identité d'un appareil.</p>
 <p>Jusqu'à 500 appareils sont affichés, heures de Paris. Les compteurs portent sur cette liste, pas sur un inventaire exhaustif du réseau. Le nom, la marque et le modèle selon Fing proviennent uniquement de rapports déjà enregistrés, déclarations historiques non vérifiées indépendamment.</p>
 {{ information_guide() }}

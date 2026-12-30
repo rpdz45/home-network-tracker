@@ -101,7 +101,7 @@ def test_identity_and_presence_are_not_confused() -> None:
         "Les résultats ICMP sont historiques",
         "Ignoré",
         "ne bloque aucun accès",
-        "pas la preuve qu'un processus tourne",
+        "sauf s'il est désactivé ou en pause",
         "ne relance pas la collecte",
     ]:
         assert explanation in text

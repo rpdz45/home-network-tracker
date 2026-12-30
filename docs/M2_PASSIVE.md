@@ -1,6 +1,8 @@
 # Découverte M2 : cache, ARP et nmap
 
-Par défaut, `nettracker scan-once --config config.toml` lit une fois la table de voisins du système et enregistre uniquement les adresses IPv4 privées présentes dans `allowed_subnets`. Il ne lance aucun balayage ARP. Un cache vide ne signifie pas qu'aucun appareil n'est connecté. Sous Linux, la lecture utilise `ip -4 neigh show` (`ip` est requis) ; sous Windows, `arp -a`.
+> Pour trouver et identifier les appareils sans configurer de plage, voir [NETWORK_SCAN.md](NETWORK_SCAN.md). Cette page décrit `scan-once`. Quand `allowed_subnets` est absent, le réseau détecté le remplace partout ci-dessous.
+
+Par défaut, `nettracker scan-once --config config.toml` lit une fois la table de voisins du système et enregistre uniquement les adresses IPv4 privées présentes dans `allowed_subnets` ou, si la ligne est absente, dans le réseau détecté. Il ne lance aucun balayage ARP. Un cache vide ne signifie pas qu'aucun appareil n'est connecté. Sous Linux, la lecture utilise `ip -4 neigh show` (`ip` est requis) ; sous Windows, `arp -a`.
 
 Pour activer un seul passage ARP, il faut réunir trois conditions : `scan.mode = "active"` dans la configuration, `--enable-active` sur la ligne de commande, et `--target` avec une adresse IPv4 ou un CIDR privé explicitement autorisé. Exemple à adapter exclusivement à son propre réseau : `nettracker scan-once --config config.toml --enable-active --target 192.168.1.0/24`. La cible doit être contenue dans `allowed_subnets` ; les CIDR de plus de 256 adresses sont refusés. Ne lancez pas cet exemple sur un réseau qui ne vous appartient pas ou que vous n'êtes pas autorisé à analyser.
 

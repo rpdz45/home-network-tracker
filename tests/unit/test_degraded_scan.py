@@ -45,7 +45,9 @@ def settings_for(path: Path) -> Settings:
 
 
 def home_page(path: Path) -> str:
-    with TestClient(create_app(settings_for(path), clock=lambda: NOW)) as client:
+    with TestClient(
+        create_app(settings_for(path), clock=lambda: NOW), base_url="http://127.0.0.1"
+    ) as client:
         response = client.get("/")
         assert response.status_code == 200
         text: str = response.text
@@ -180,7 +182,9 @@ def test_dashboard_hides_the_note_after_a_normal_scan(tmp_path: Path) -> None:
 def test_dashboard_refuses_a_version_3_database_until_it_is_migrated(tmp_path: Path) -> None:
     path = tmp_path / "legacy-web.db"
     legacy_connection(path).close()
-    with TestClient(create_app(settings_for(path), clock=lambda: NOW)) as client:
+    with TestClient(
+        create_app(settings_for(path), clock=lambda: NOW), base_url="http://127.0.0.1"
+    ) as client:
         response = client.get("/")
     assert response.status_code == 503
     assert MARKER not in response.text

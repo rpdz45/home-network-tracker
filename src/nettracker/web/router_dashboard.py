@@ -45,7 +45,6 @@ def install_router_dashboard(
             address = bbox._origin(raw_address, settings.allowed_subnets, allow_http)
         except bbox.BboxError:
             invalid_address = True
-    has_token = settings.api.token is not None and bool(settings.api.token.get_secret_value())
     csrf = secrets.token_hex(32)
     lock = Lock()
     last_attempt: float | None = None
@@ -65,9 +64,8 @@ def install_router_dashboard(
                 "address": address,
                 "allow_http": allow_http,
                 "invalid_address": invalid_address,
-                "has_token": has_token,
-                "can_run": enabled and bool(address) and has_token,
-                "csrf": csrf if has_token else "",
+                "can_run": enabled and bool(address),
+                "csrf": csrf,
                 "rows": [{"path": probe.path, "label": LABELS[probe.state]} for probe in probes],
                 "error": error,
             },
@@ -81,8 +79,8 @@ def install_router_dashboard(
     @protected.post("/routers/bbox/diagnose", response_class=HTMLResponse)
     async def diagnose_bbox(request: Request) -> Response:
         nonlocal last_attempt
-        if not has_token or not enabled or not address:
-            raise HTTPException(status_code=403, detail="Diagnostic non activé ou jeton absent")
+        if not enabled or not address:
+            raise HTTPException(status_code=403, detail="Diagnostic non activé")
         origin = request.headers.get("origin")
         if origin is not None and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(status_code=403, detail="Origine refusée")

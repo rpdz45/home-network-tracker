@@ -57,9 +57,12 @@ class ScanSettings(_Model):
 
 
 class MonitorSettings(_Model):
-    """Monitoring is off until config and CLI both authorize probes."""
+    """Ping settings. ``enabled`` only authorizes the separate monitoring commands."""
 
     enabled: bool = False
+    # The dashboard measures the last scanned network by itself while it is open.
+    follow_network: bool = True
+    interval_seconds: int = Field(default=300, ge=60, le=3600)
     packets: int = Field(default=3, ge=1, le=5)
     timeout_seconds: float = Field(default=1.0, ge=0.1, le=5.0, allow_inf_nan=False)
     max_observation_age_seconds: int = Field(default=1800, ge=60, le=86_400)
@@ -128,7 +131,8 @@ class AlertSettings(_Model):
     discord: DiscordSettings = Field(default_factory=DiscordSettings)
 
 
-def _is_loopback(host: str) -> bool:
+def is_loopback(host: str) -> bool:
+    """Tell whether a host name or address can only be reached from this computer."""
     if host == "localhost":
         return True
     try:
@@ -138,24 +142,33 @@ def _is_loopback(host: str) -> bool:
 
 
 class ApiSettings(_Model):
-    """Dashboard and API settings. Listens on loopback unless a token is configured."""
+    """Dashboard settings: no login on this computer, a token as soon as it is exposed."""
 
     host: str = "127.0.0.1"
     port: int = Field(default=8080, ge=1, le=65_535)
     token: SecretStr | None = None
+    # Behind a reverse proxy, a loopback address is reachable from elsewhere: ask for the token.
+    require_login: bool = False
+
+    @property
+    def login_required(self) -> bool:
+        return self.require_login or not is_loopback(self.host)
 
     @model_validator(mode="after")
     def require_token_when_exposed(self) -> Self:
         has_token = self.token is not None and bool(self.token.get_secret_value())
-        if not _is_loopback(self.host) and not has_token:
+        if not is_loopback(self.host) and not has_token:
             raise ValueError("api.token is required when api.host is not a loopback address")
+        if self.require_login and not has_token:
+            raise ValueError("api.token is required when api.require_login is true")
         return self
 
 
 class Settings(_Model):
     """Validated application settings."""
 
-    allowed_subnets: list[IPv4Network] = Field(min_length=1)
+    # Left out: the attached network is detected when a command needs it.
+    allowed_subnets: list[IPv4Network] = Field(default_factory=list, min_length=1)
     known_devices: tuple[str, ...] = ()
     database_path: Path = Path("nettracker.db")
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"

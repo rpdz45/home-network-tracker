@@ -20,9 +20,9 @@ FORM = {"content-type": "application/x-www-form-urlencoded"}
 
 
 def make_settings(tmp_path: Path, credential: str | None = None) -> Settings:
-    api: dict[str, str] = {"host": "127.0.0.1"}
+    api: dict[str, str | bool] = {"host": "127.0.0.1"}
     if credential is not None:
-        api["token"] = credential
+        api |= {"token": credential, "require_login": True}
     return Settings.model_validate(
         {
             "allowed_subnets": ["192.168.1.0/24"],
@@ -53,7 +53,7 @@ def seed(path: Path) -> None:
 def make_client(tmp_path: Path, credential: str | None = None, now: datetime = NOW) -> TestClient:
     settings = make_settings(tmp_path, credential)
     seed(settings.database_path)
-    return TestClient(create_app(settings, clock=lambda: now))
+    return TestClient(create_app(settings, clock=lambda: now), base_url="http://127.0.0.1")
 
 
 def login_csrf(client: TestClient) -> str:
@@ -135,7 +135,7 @@ def test_the_database_connection_refuses_writes(tmp_path: Path) -> None:
 def test_an_uninitialised_database_gives_a_503_without_paths(tmp_path: Path) -> None:
     settings = make_settings(tmp_path)
     sqlite3.connect(settings.database_path).close()
-    response = TestClient(create_app(settings)).get("/")
+    response = TestClient(create_app(settings), base_url="http://127.0.0.1").get("/")
     assert response.status_code == 503
     assert str(tmp_path) not in response.text
 

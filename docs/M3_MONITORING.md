@@ -1,5 +1,9 @@
 # M3 : premier cycle de suivi ICMP
 
+> Ce document décrit la commande séparée `monitor-once`. Le dashboard mesure désormais
+> lui-même le dernier réseau scanné : voir [NETWORK_SCAN.md](NETWORK_SCAN.md).
+> `monitor.enabled` ne concerne que les commandes séparées.
+
 ## Architecte — périmètre et décision
 
 Ce lot ajoute **un cycle unique explicite**, pas un service périodique. Le jalon M3
@@ -119,7 +123,7 @@ Le cycle est séquentiel, jusqu'à 64 appareils fois 5 tentatives fois 5,5 secon
 (plus surcoût système), et n'est pas un test de débit. La base continue de croître :
 sans rétention M3, ne pas planifier encore une exécution longue sans surveillance.
 
-Pour le test terrain, adapter `allowed_subnets`, découvrir une cible de son propre
+Pour le test terrain, vérifier le réseau détecté (`check-config`), découvrir une cible de son propre
 réseau puis exécuter explicitement la commande ci-dessus. Comparer réponses ICMP et
 connexion réelle, éteindre/rallumer une cible de test et observer les transitions.
 Sauvegarder la base avant migration V2 ; une version ancienne du programme refusera

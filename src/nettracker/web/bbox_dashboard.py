@@ -48,7 +48,6 @@ def install_bbox_dashboard(
     ca_file = Path(raw_ca) if raw_ca else None
     has_password = bool(configured_password.get_secret_value())
     has_model = 1 <= len(expected_model) <= 128
-    has_token = settings.api.token is not None and bool(settings.api.token.get_secret_value())
     address = ""
     invalid_address = False
     if raw_address:
@@ -56,7 +55,7 @@ def install_bbox_dashboard(
             address = bbox._origin(raw_address, settings.allowed_subnets, allow_http)
         except bbox.BboxError:
             invalid_address = True
-    can_read = enabled and bool(address) and has_token and has_model
+    can_read = enabled and bool(address) and has_model
     csrf = secrets.token_hex(32)
     lock = Lock()
     last_attempt: float | None = None
@@ -88,11 +87,10 @@ def install_bbox_dashboard(
                 "address": _text(address, secret) if address else "",
                 "invalid_address": invalid_address,
                 "allow_http": allow_http,
-                "has_token": has_token,
                 "has_password": has_password,
                 "has_model": has_model,
                 "can_read": can_read,
-                "csrf": csrf if has_token else "",
+                "csrf": csrf,
                 "loaded": snapshot is not None,
                 "model": _text(snapshot.model, secret) if snapshot else "",
                 "firmware": _text(snapshot.firmware, secret) if snapshot else "",

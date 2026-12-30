@@ -13,9 +13,12 @@ from ipaddress import IPv4Address, IPv4Network
 from nettracker.discovery.scope import ScopeError, require_allowed_target
 from nettracker.errors import NetTrackerError
 
-_WINDOWS_TIMEOUT = re.compile(
-    r"request timed out|d[ée]lai d.attente.*d[ée]pass[ée]|zeit[üu]berschreitung|"
-    r"tiempo de espera.*agotado|esgotado.*tempo|tempo.*esgotado",
+# ping.exe writes in the console code page: an accent can be decoded as a replacement character.
+_WINDOWS_NO_REPLY = re.compile(
+    r"request timed out|d.lai d.attente.*d.pass.|zeit.berschreitung|"
+    r"tiempo de espera.*agotado|esgotado.*tempo|tempo.*esgotado|"
+    r"host unreachable|impossible de joindre l.h.te|zielhost nicht erreichbar|"
+    r"host de destino inaccesible|host de destino inacess.vel",
     re.IGNORECASE,
 )
 
@@ -73,15 +76,17 @@ def probe_ping(
     enabled: bool = False,
     packets: int = 3,
     timeout: float = 1.0,
+    grace: float = 0.5,
     runner: Runner | None = None,
     system: str | None = None,
 ) -> PingResult:
     """Probe one scoped literal IPv4, never a network, hostname or shell fragment.
 
     A process failure/timeout is an error, not evidence that a device is offline.
-    Linux exit 1 means no echo reply. Windows exit 1 is accepted only with a
-    recognized timeout message;
-    other diagnostics fail closed. Successful but unrecognized output fails closed.
+    Linux exit 1 means no echo reply. Windows also exits 0 when this computer itself
+    reports an unreachable host, so its no-reply messages are recognized first; other
+    diagnostics fail closed. Successful but unrecognized output fails closed.
+    ``grace`` is the extra time given to the process before it is stopped.
     """
     if not enabled:
         raise PingError("ICMP monitoring requires explicit activation")
@@ -92,6 +97,8 @@ def probe_ping(
         raise ValueError("ping packets must be between 1 and 5")
     if not math.isfinite(timeout) or not 0.1 <= timeout <= 5:
         raise ValueError("ping timeout must be finite and between 0.1 and 5 seconds")
+    if not math.isfinite(grace) or not 0.5 <= grace <= 5:
+        raise ValueError("ping grace must be finite and between 0.5 and 5 seconds")
     # Refuse network/broadcast addresses in the configured subnet before process creation.
     if any(
         parsed in net and parsed in (net.network_address, net.broadcast_address)
@@ -113,13 +120,15 @@ def probe_ping(
     latencies: list[float] = []
     for _ in range(packets):
         try:
-            reply = transport([executable, *options, str(parsed)], timeout + 0.5)
+            reply = transport([executable, *options, str(parsed)], timeout + grace)
         except (OSError, subprocess.SubprocessError) as exc:
             raise PingError("ping process failed, timed out or lacks permission") from exc
         if reply.stderr.strip() or reply.returncode not in (0, 1):
             raise PingError("ping reported a local execution or permission error")
+        if host_os == "Windows" and _WINDOWS_NO_REPLY.search(reply.stdout):
+            continue
         if reply.returncode == 1:
-            if host_os == "Windows" and not _WINDOWS_TIMEOUT.search(reply.stdout):
+            if host_os == "Windows":
                 raise PingError("unsupported Windows failure; no offline measurement saved")
             continue
         matches = _RTT.findall(reply.stdout)

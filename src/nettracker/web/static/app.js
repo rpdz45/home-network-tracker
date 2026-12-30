@@ -111,7 +111,9 @@
     if (!search) return null;
     const rows = () => $$("tbody tr[data-tags]", table);
     const query = new URLSearchParams(location.search);
-    const state = { filter: query.get("filtre") || "", sort: query.get("tri") || "" };
+    const state = { filter: query.get("filtre") || "", sort: query.get("tri") || "", view: query.get("vue") === "carte" ? "carte" : "" };
+    const map = wireMap(list, rows);
+    const views = $$("[data-view]", list);
     search.value = query.get("q") || "";
     if (!buttons.some((button) => button.dataset.filter === state.filter)) state.filter = "";
 
@@ -172,6 +174,12 @@
         button.setAttribute("aria-pressed", button.dataset.filter === state.filter);
         $("span", button).textContent = counts[button.dataset.filter] || 0;
       });
+      const mapped = state.view === "carte" && rows().length > 0;
+      table.hidden = mapped;
+      $("[data-lane-legend]", list)?.toggleAttribute("hidden", mapped);
+      $("[data-map-legend]", list)?.toggleAttribute("hidden", !mapped || !shown);
+      views.forEach((button) => button.setAttribute("aria-pressed", button.dataset.view === state.view));
+      map?.draw(mapped && shown > 0);
       empty.hidden = shown > 0 || !rows().length;
       empty.textContent = search.value
         ? `Aucun ${list.dataset.noun} ne correspond à « ${search.value} ».`
@@ -180,6 +188,7 @@
       if (search.value) next.set("q", search.value);
       if (state.filter) next.set("filtre", state.filter);
       if (state.sort) next.set("tri", state.sort);
+      if (state.view) next.set("vue", state.view);
       const suffix = next.size ? `?${next}` : "";
       history.replaceState(history.state, "", location.pathname + suffix + location.hash);
       return shown;
@@ -196,6 +205,14 @@
         state.filter = button.dataset.filter;
         glide(apply);
         say(plural(rows().filter((row) => !row.hidden).length, list.dataset.noun));
+      }),
+    );
+    views.forEach((button) =>
+      button.addEventListener("click", () => {
+        if (state.view === button.dataset.view) return;
+        state.view = button.dataset.view;
+        apply();
+        map?.enter(state.view === "carte");
       }),
     );
     headers.forEach((header) => {
@@ -229,7 +246,243 @@
     });
     sort();
     apply();
-    return { rows, refresh: () => (sort(), apply()) };
+    // What the reader can currently pick from: table rows, or cards on the map.
+    const items = () => (state.view === "carte" && map ? map.cards() : rows().filter((row) => !row.hidden));
+    return { rows, items, light: () => map?.light(), refresh: () => (sort(), apply()) };
+  };
+
+  /* Map: the same rows, grouped by type around the gateway. Lines are not cabling. */
+  const GROUPS = { computer: "Ordinateurs", phone: "Téléphones", network: "Équipements réseau", iot: "Objets connectés", tv: "Télévisions", nas: "Stockage", camera: "Caméras", other: "Autres", none: "Type non renseigné" };
+  const wireMap = (list, rows) => {
+    const map = $("[data-map]", list);
+    if (!map) return null;
+    const canvas = $(".wires", map);
+    const nodes = new Map();
+    const wires = new Map();
+    const folded = new Set();
+    const ROW = 44;
+    const HALF = 18;
+    let places = new Map();
+    let tree = [];
+    let compact = false;
+    let width = 0;
+    let frame = 0;
+
+    const node = (key, tag, className) => {
+      let item = nodes.get(key);
+      if (item && item.tagName !== tag.toUpperCase()) {
+        item.remove();
+        item = null;
+      }
+      if (!item) {
+        item = make(tag);
+        nodes.set(key, item);
+        map.append(item);
+      }
+      item.className = className;
+      return item;
+    };
+    const wire = (key, className) => {
+      let item = wires.get(key);
+      if (!item) {
+        item = document.createElementNS(canvas.namespaceURI, "path");
+        wires.set(key, item);
+        canvas.append(item);
+      }
+      const lit = item.classList.contains("lit");
+      item.setAttribute("class", className);
+      item.classList.toggle("lit", lit);
+    };
+    const card = (row, root) => {
+      const item = node(root ? "root" : row.dataset.id, "a", root ? "node root" : "node card");
+      item.href = $(".device-name", row).getAttribute("href");
+      item.dataset.id = row.dataset.id;
+      if (row.hasAttribute("aria-current")) item.setAttribute("aria-current", "true");
+      else item.removeAttribute("aria-current");
+      const name = make("span", { className: "node-name", textContent: $(".device-name", row).textContent });
+      const parts = [$(".who .ic", row).cloneNode(true), name];
+      if (row.dataset.role === "this-computer") parts.push(make("span", { className: "node-note", textContent: "ce PC" }));
+      if (!root) {
+        const valid = $(".valid.todo", row);
+        if (valid) parts.push(valid.cloneNode(true));
+        parts.push(make("span", { className: "node-addr", textContent: row.dataset.addr }));
+      }
+      parts.push(make("span", { className: "vh", textContent: `, ${$(".ping", row).textContent.trim()}` }));
+      item.replaceChildren(...parts);
+      return item;
+    };
+    const curve = (x, y, toX, toY) => `M${x} ${y}C${(x + toX) / 2} ${y} ${(x + toX) / 2} ${toY} ${toX} ${toY}`;
+    const place = () => {
+      for (const [key, [x, y]] of places) nodes.get(key).style.transform = `translate(${x}px, ${y}px)`;
+      const [rootX, rootY] = places.get("root");
+      const root = nodes.get("root");
+      for (const group of tree) {
+        const [x, y] = places.get(group.key);
+        // On a narrow map the shared stem is neutral: only the last stretch carries a device state.
+        const last = group.open.length ? places.get(group.open.at(-1).dataset.id)[1] + HALF : 0;
+        const stem = last ? `M${x + 14} ${y + HALF * 2}V${last}` : "";
+        wires.get(group.key).setAttribute(
+          "d",
+          compact ? `M${rootX + 12} ${rootY + root.high}V${y + HALF}H${x}${stem}` : curve(rootX + root.wide, rootY + root.high / 2, x, y + HALF),
+        );
+        for (const row of group.open) {
+          const [cardX, cardY] = places.get(row.dataset.id);
+          wires.get(row.dataset.id).setAttribute(
+            "d",
+            compact ? `M${x + 14} ${cardY + HALF}H${cardX}` : curve(x + nodes.get(group.key).wide, y + HALF, cardX, cardY + HALF),
+          );
+        }
+      }
+    };
+    const light = (key) => {
+      const current = nodes.get(key)?.dataset.id ?? key ?? $("[aria-current]", map)?.dataset.id;
+      const group = tree.find((item) => item.key === current || item.rows.some((row) => row.dataset.id === current));
+      for (const [name, item] of wires)
+        item.classList.toggle("lit", !!group && (name === group.key || name === current || (current === group.key && group.rows.some((row) => row.dataset.id === name))));
+    };
+
+    const draw = (visible, animate = true) => {
+      const fresh = map.hidden;
+      cancelAnimationFrame(frame);
+      map.hidden = !visible;
+      if (!visible) return;
+      width = map.clientWidth;
+      compact = width < 640;
+      map.classList.toggle("compact", compact);
+      const gateways = rows().filter((row) => row.dataset.role === "gateway");
+      // Several gateways mean several networks were scanned: none of them owns every device.
+      const box = gateways.length === 1 ? gateways[0] : null;
+      const groups = new Map();
+      for (const row of rows()) {
+        if (row.hidden || row === box) continue;
+        const type = row.dataset.type in GROUPS ? row.dataset.type : "none";
+        groups.set(type, [...(groups.get(type) || []), row]);
+      }
+      const label = (row) => $(".device-name", row).textContent;
+      tree = Object.keys(GROUPS)
+        .filter((type) => groups.has(type))
+        .map((type) => {
+          const members = groups.get(type).sort((a, b) => label(a).localeCompare(label(b), "fr", { numeric: true }));
+          return { type, key: `type-${type}`, rows: members, open: folded.has(type) ? [] : members };
+        });
+
+      const before = places;
+      const order = [];
+      if (box) card(box, true);
+      else node("root", "span", "node root").textContent = "Réseau local";
+      order.push("root");
+      for (const group of tree) {
+        const button = node(group.key, "button", "node kind");
+        button.type = "button";
+        button.dataset.fold = group.type;
+        button.setAttribute("aria-expanded", !folded.has(group.type));
+        button.replaceChildren(GROUPS[group.type], make("span", { textContent: group.rows.length }));
+        wire(group.key, "");
+        order.push(group.key);
+        for (const row of group.open) {
+          card(row, false);
+          wire(row.dataset.id, row.dataset.tags.split(" ")[0]);
+          order.push(row.dataset.id);
+        }
+      }
+      const kept = new Set(order);
+      for (const store of [nodes, wires])
+        for (const [key, item] of store)
+          if (!kept.has(key)) {
+            item.remove();
+            store.delete(key);
+          }
+      // Keyboard order follows the drawing, and an item in place is never moved, to keep focus.
+      let previous = canvas;
+      for (const key of order) {
+        const item = nodes.get(key);
+        if (previous.nextElementSibling !== item) previous.after(item);
+        previous = item;
+      }
+
+      const wide = compact ? width - 64 : Math.min(460, Math.round(width * 0.44));
+      const cardX = width - wide;
+      const kindX = compact ? 24 : Math.round((width - wide) * 0.42);
+      map.style.setProperty("--card", `${wide}px`);
+      for (const key of ["root", ...tree.map((group) => group.key)]) {
+        const item = nodes.get(key);
+        item.wide = item.offsetWidth;
+        item.high = item.offsetHeight;
+      }
+      const next = new Map();
+      let y = compact ? 60 : 8;
+      for (const group of tree) {
+        if (compact) {
+          next.set(group.key, [kindX, y]);
+          y += 40;
+        } else next.set(group.key, [kindX, y + (Math.max(0, group.open.length - 1) * ROW) / 2]);
+        group.open.forEach((row, index) => next.set(row.dataset.id, [cardX, y + index * ROW]));
+        y += (compact ? group.open.length : Math.max(1, group.open.length)) * ROW + 12;
+      }
+      const high = nodes.get("root").high;
+      const height = Math.max(y, high + 16);
+      // On a long map the root stays within the first screen.
+      next.set("root", compact ? [0, 0] : [0, Math.round(Math.max(8, Math.min(height / 2 - high / 2, innerHeight * 0.35)))]);
+      map.style.height = `${height}px`;
+
+      const settle = () => {
+        places = next;
+        place();
+      };
+      light();
+      if (fresh || !animate || reduced.matches || order.length > 150 || !before.size) return settle();
+      for (const key of order)
+        if (!before.has(key))
+          for (const item of [nodes.get(key), wires.get(key)]) item?.animate({ opacity: [0, 1] }, { duration: 200, easing: "ease" });
+      const start = performance.now();
+      const step = (now) => {
+        const part = Math.min(1, Math.max(0, (now - start) / 280));
+        const eased = 1 - (1 - part) ** 4;
+        places = new Map(
+          [...next].map(([key, [x, top]]) => {
+            const [fromX, fromY] = before.get(key) || [x, top];
+            return [key, [fromX + (x - fromX) * eased, fromY + (top - fromY) * eased]];
+          }),
+        );
+        place();
+        if (part < 1) frame = requestAnimationFrame(step);
+      };
+      step(start);
+    };
+    /* Lines grow from the gateway once, when the reader opens the map */
+    const enter = (shown) => {
+      if (!shown || map.hidden || reduced.matches || nodes.size > 150) return;
+      const grow = (key, delay) => {
+        wires.get(key).animate({ clipPath: ["inset(-9px 100% -9px 0)", "inset(-9px 0 -9px 0)"] }, { duration: 320, delay, easing: EASE_OUT, fill: "backwards" });
+        nodes.get(key).animate({ opacity: [0, 1] }, { duration: 180, delay: delay + 80, easing: "ease", fill: "backwards" });
+      };
+      tree.forEach((group, index) => {
+        const delay = Math.min(index * 25, 150);
+        grow(group.key, delay);
+        group.open.forEach((row) => grow(row.dataset.id, delay + 120));
+      });
+    };
+
+    const keyOf = (event) => {
+      const item = event.target.closest?.(".node");
+      return item && (item.dataset.id || (item.dataset.fold && `type-${item.dataset.fold}`));
+    };
+    map.addEventListener("pointerover", (event) => event.pointerType !== "touch" && light(keyOf(event)));
+    map.addEventListener("pointerleave", () => light());
+    map.addEventListener("focusin", (event) => event.target.matches(":focus-visible") && light(keyOf(event)));
+    map.addEventListener("focusout", () => light());
+    map.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-fold]");
+      if (!button) return;
+      const { fold } = button.dataset;
+      if (!folded.delete(fold)) folded.add(fold);
+      draw(true);
+    });
+    new ResizeObserver(() => {
+      if (!map.hidden && map.clientWidth !== width) draw(true, false);
+    }).observe(map);
+    document.fonts?.ready.then(() => map.hidden || draw(true, false));
+    return { draw, enter, light, cards: () => $$("a.node", map) };
   };
 
   /* One time cursor across every device, like a state timeline */
@@ -357,12 +610,17 @@
     if (!work || !panel) return;
     const rows = control.rows;
     const rowOf = (id) => rows().find((row) => row.dataset.id === id);
-    const linkOf = (row) => $(".device-name", row);
+    const itemOf = (id) => control.items().find((item) => item.dataset.id === id);
+    const linkOf = (item) => (item.matches("a") ? item : $(".device-name", item));
     let open = "";
     let request = 0;
 
-    const mark = (id) =>
-      rows().forEach((row) => (row.dataset.id === id ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current")));
+    const mark = (id) => {
+      for (const item of new Set([...rows(), ...control.items()]))
+        if (item.dataset.id === id) item.setAttribute("aria-current", "true");
+        else item.removeAttribute("aria-current");
+      control.light();
+    };
     const fill = (page, id) => {
       const bar = make("div", { className: "panel-bar" });
       const full = make("a", { href: `/devices/${id}`, textContent: "Ouvrir la fiche complète" });
@@ -430,12 +688,12 @@
           { duration: 220, easing: EASE_DRAWER },
         );
       else if (previous !== id && slide) $(".head", panel)?.animate({ opacity: [0.3, 1] }, { duration: 140 });
-      rowOf(id)?.scrollIntoView({ block: "nearest" });
+      itemOf(id)?.scrollIntoView({ block: "nearest" });
       if (focus) $("h2", panel).focus({ preventScroll: true });
       else say(`Fiche de ${$("h2", panel).textContent} affichée`);
     };
     const hide = () => {
-      const row = rowOf(open);
+      const row = itemOf(open);
       const inside = panel.contains(document.activeElement) || document.activeElement === document.body;
       open = "";
       request += 1;
@@ -470,7 +728,7 @@
 
     list.addEventListener("click", (event) => {
       if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const row = event.target.closest("tr[data-id]");
+      const row = event.target.closest("tr[data-id], a.node");
       if (!row || event.target.closest("button")) return;
       const link = event.target.closest("a");
       if (!link && String(getSelection())) return;
@@ -486,9 +744,9 @@
     let wait;
     list.addEventListener("keydown", (event) => {
       if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-      const row = event.target.closest(".device-name")?.closest("tr");
+      const row = event.target.closest(".device-name")?.closest("tr") || event.target.closest("a.node");
       if (!row) return;
-      const shown = rows().filter((item) => !item.hidden);
+      const shown = control.items();
       const next = shown[shown.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
       event.preventDefault();
       if (!next) return;
@@ -501,8 +759,8 @@
       if (event.key === "Escape" && open && !event.defaultPrevented) leave();
     });
 
-    const update = async (changed) => {
-      const page = await load("/");
+    const update = async (changed, page) => {
+      page ??= await load("/");
       const fresh = new Map($$("tr[data-id]", page).map((row) => [row.dataset.id, row]));
       const known = new Set();
       for (const row of rows()) {
@@ -523,8 +781,8 @@
           $("tbody", list).append(document.adoptNode(row));
           addCopy(row);
         }
-      const head = $(".fresh", page);
-      if (head) $("main > .head .fresh")?.replaceWith(document.adoptNode(head));
+      const head = $("main > .head .facts", page);
+      if (head) $("main > .head .facts")?.replaceWith(document.adoptNode(head));
       const axis = $("[data-axis]", list);
       const nextAxis = $("[data-axis]", page);
       if (axis && nextAxis) {
@@ -533,11 +791,25 @@
       }
       control.refresh();
       mark(open);
-      if (changed)
-        $$("td", rowOf(changed)).forEach((cell) =>
+      const target = changed && itemOf(changed);
+      if (target)
+        (target.matches("a") ? [target] : $$("td", target)).forEach((cell) =>
           cell.animate({ backgroundColor: ["#cfe3d9", "#cfe3d900"] }, { duration: 900, easing: "ease" }),
         );
     };
+    // Measurements arrive in the background: show them without a reload, and only when they changed.
+    const stamp = (root) => $("[data-follow]", root)?.outerHTML;
+    const poll = async () => {
+      if (document.hidden || stamp(document) === undefined) return;
+      try {
+        const page = await load("/");
+        if (stamp(page) !== stamp(document)) await update("", page);
+      } catch {
+        // The next attempt will tell; the page keeps the last known values.
+      }
+    };
+    setInterval(poll, 30000);
+    document.addEventListener("visibilitychange", poll);
     sync();
   };
 
@@ -570,6 +842,46 @@
     adapt();
   };
 
+  /* Follow a running scan; the server page stays the only source of state */
+  const wireScan = () => {
+    const box = $("[data-scan]");
+    if (!box?.hasAttribute("data-running")) return;
+    let misses = 0;
+    const follow = async () => {
+      let next;
+      try {
+        next = $("[data-scan]", await load("/scan"));
+        misses = 0;
+      } catch {
+        misses += 1;
+        if (misses < 5) setTimeout(follow, 2000);
+        else say("Suivi du scan interrompu. Rechargez la page.");
+        return;
+      }
+      if (next.hasAttribute("data-running")) {
+        const states = $$(".steps li", next);
+        $$(".steps li", box).forEach((item, index) => {
+          const now = states[index].hasAttribute("aria-current");
+          if (now && !item.hasAttribute("aria-current")) say(item.textContent.trim());
+          item.dataset.state = states[index].dataset.state;
+          item.toggleAttribute("aria-current", now);
+          if (now) item.setAttribute("aria-current", "step");
+        });
+        setTimeout(follow, 1000);
+        return;
+      }
+      box.removeAttribute("data-running");
+      box.replaceChildren(...next.childNodes);
+      addCopy(box);
+      wireForms();
+      const result = $(".notice", box);
+      if (!result) return;
+      say(result.textContent.trim());
+      result.animate({ opacity: [0, 1] }, { duration: 200, easing: "ease" });
+    };
+    setTimeout(follow, 1000);
+  };
+
   const wireDevicePage = () => {
     const main = $("main");
     wireChart(main);
@@ -592,4 +904,5 @@
     }
   } else wireDevicePage();
   wireForms();
+  wireScan();
 })();

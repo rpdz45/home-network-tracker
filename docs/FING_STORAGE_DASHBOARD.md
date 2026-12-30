@@ -1,6 +1,6 @@
 # Conservation locale des identifications Fing
 
-La lecture Fing reste facultative. Le dashboard exige son jeton de connexion, NETTRACKER_FING_ENABLED=true et une clé NETTRACKER_FING_API_KEY côté serveur. Ne jamais committer une clé réelle.
+La lecture Fing reste facultative. Le dashboard exige NETTRACKER_FING_ENABLED=true et une clé NETTRACKER_FING_API_KEY côté serveur. Ne jamais committer une clé réelle.
 
 ## Parcours
 

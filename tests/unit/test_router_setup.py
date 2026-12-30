@@ -29,10 +29,10 @@ def client_for(tmp_path: Path, *, authenticated: bool = True) -> TestClient:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "absent.db"),
-            "api": {"token": CREDENTIAL if authenticated else None},
+            "api": {"token": CREDENTIAL if authenticated else None, "require_login": authenticated},
         }
     )
-    return TestClient(create_app(settings))
+    return TestClient(create_app(settings), base_url="http://127.0.0.1")
 
 
 def login(client: TestClient) -> None:
@@ -164,7 +164,7 @@ def test_browser_session_and_same_origin_are_required(tmp_path: Path) -> None:
         assert denied.status_code == 403
         assert client.post(PREFIX + "/read", data={**data, "extra": "yes"}).status_code == 422
     with client_for(tmp_path, authenticated=False) as client:
-        assert client.get(PREFIX).status_code == 403
+        assert client.get(PREFIX).status_code == 200, "this computer needs no login"
 
 
 @pytest.mark.parametrize("kind", ["livebox5", "bbox"])

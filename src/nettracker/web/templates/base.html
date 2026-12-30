@@ -18,13 +18,14 @@
 {% block navigation %}
 <nav aria-label="Navigation principale">
 <a href="/"{% if section == 'devices' %} aria-current="page"{% endif %}>Appareils</a>
+<a href="/scan"{% if section == 'scan' %} aria-current="page"{% endif %}>Réseau</a>
 <a href="/events"{% if section == 'events' %} aria-current="page"{% endif %}>Événements</a>
 <a href="/routers"{% if section == 'routers' %} aria-current="page"{% endif %}>Routeurs</a>
 {% if has_session and request.app is defined and request.app.state is defined and request.app.state.livebox_control_navigation is defined and request.app.state.livebox_control_navigation is sameas true %}
 <a href="/routers/livebox/control"{% if section == 'control' %} aria-current="page"{% endif %}>Contrôle Livebox</a>
 {% endif %}
 </nav>
-{% if has_session %}<a class="leave" href="/logout">Se déconnecter</a>{% endif %}
+{% if has_session and request.state.local_access is not defined %}<a class="leave" href="/logout">Se déconnecter</a>{% endif %}
 {% endblock %}
 </header>
 <main id="contenu" class="{% block layout %}{% endblock %}">

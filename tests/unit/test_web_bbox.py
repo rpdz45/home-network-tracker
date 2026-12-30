@@ -48,9 +48,12 @@ def activate(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def make_client(*, token: bool = True) -> TestClient:
     settings = Settings.model_validate(
-        {"allowed_subnets": ["192.168.1.0/24"], "api": {"token": CREDENTIAL} if token else {}}
+        {
+            "allowed_subnets": ["192.168.1.0/24"],
+            "api": {"token": CREDENTIAL, "require_login": True} if token else {},
+        }
     )
-    client = TestClient(create_app(settings))
+    client = TestClient(create_app(settings), base_url="http://127.0.0.1")
     if token:
         client.headers["Authorization"] = f"Bearer {CREDENTIAL}"
     return client
@@ -87,8 +90,8 @@ def test_missing_configuration_blocks_login(monkeypatch: pytest.MonkeyPatch, mis
 def test_dashboard_token_required(monkeypatch: pytest.MonkeyPatch) -> None:
     activate(monkeypatch)
     with make_client(token=False) as client:
-        assert "<form" not in client.get("/routers/bbox").text
-        assert client.post("/routers/bbox/read", data={}).status_code == 403
+        assert "<form" in client.get("/routers/bbox").text, "this computer needs no login"
+        assert client.post("/routers/bbox/read", data={"csrf": "0"}).status_code == 422
     with make_client() as client:
         client.headers.pop("Authorization")
         assert client.get("/routers/bbox", follow_redirects=False).status_code == 303
@@ -236,10 +239,10 @@ def test_application_registers_bbox(tmp_path: Path) -> None:
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(tmp_path / "absent.db"),
-            "api": {"token": CREDENTIAL},
+            "api": {"token": CREDENTIAL, "require_login": True},
         }
     )
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         assert client.get("/routers/bbox", follow_redirects=False).status_code == 303
         client.headers["Authorization"] = f"Bearer {CREDENTIAL}"
         assert client.get("/routers/bbox").status_code == 200

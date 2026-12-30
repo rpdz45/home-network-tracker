@@ -13,8 +13,8 @@ Langues : échanges avec le propriétaire et documentation utilisateur en franç
 | Paramètre | Valeur |
 |---|---|
 | OS de la machine qui fera tourner l'outil | Windows / Linux / Raspberry Pi OS (garder une seule option) |
-| Sous-réseau à surveiller (CIDR) | ex. 192.168.1.0/24 |
-| Routeur / box | marque, modèle, SNMP ou API disponible ? |
+| Réseau à surveiller | Détecté automatiquement ; `allowed_subnets` seulement pour imposer une autre plage |
+| Routeur / box | Aucun accès requis ; marque et modèle si une intégration est voulue |
 | Priorité | Sécurité (intrus) / Supervision (uptime, latence) / Les deux |
 | Notifications | Discord / Telegram / E-mail / Aucune |
 | Dashboard | Web FastAPI (défaut) / Grafana |
@@ -25,9 +25,11 @@ Si une valeur manque, applique le défaut de la section 3 et **dis-le explicitem
 
 ## 1. Objectif
 
-Outil local de suivi du réseau domestique :
+Outil local de suivi du réseau domestique, utilisable sans accès au routeur et sans configuration du réseau :
 
+- détecter automatiquement le réseau auquel la machine est reliée ;
 - découvrir les appareils (IP, MAC, fabricant, nom d'hôte) ;
+- réunir le maximum d'informations sur chacun : nom, marque, modèle, type, services ;
 - suivre leur disponibilité (latence, perte de paquets, historique en ligne / hors ligne) ;
 - détecter les appareils inconnus et notifier le propriétaire ;
 - afficher le tout dans un dashboard web local ;
@@ -37,12 +39,14 @@ Outil local de suivi du réseau domestique :
 
 ## 2. Règles non négociables
 
-### 2.1 Périmètre et sécurité
+### 2.1 Réseau et sécurité
 
-1. L'outil ne scanne que le réseau du propriétaire. La config contient `allowed_subnets` ; le collecteur **refuse** de scanner toute plage absente de cette liste ainsi que toute adresse publique (hors plages privées RFC 1918). Aucun comportement par défaut du type « scanne tout ce que tu vois ».
-2. Mode passif par défaut (table ARP locale, écoute). Les scans actifs (balayage ARP, ping) sont activés explicitement en config. Le scan de ports est désactivé par défaut, limité aux appareils listés, avec limitation de débit.
+Version décidée par le propriétaire le 30 décembre 2026. Elle remplace l'obligation de déclarer chaque plage.
+
+1. **Le réseau est automatique.** L'outil travaille sur le réseau privé auquel la machine est reliée, sans plage à saisir ni confirmation à donner, y compris quand ce réseau change. `allowed_subnets` est facultatif et sert à imposer une autre plage au suivi par ping, à l'ARP brut et à nmap. Les adresses publiques (hors RFC 1918) sont toujours refusées, et la détection écarte les VPN et les tunnels. Un scan couvre 256 adresses au plus.
+2. **Un maximum d'informations, sans accès au routeur.** Toute source locale utile peut être interrogée (cache du système, mDNS, UPnP, WS-Discovery, NetBIOS, DNS de la box, etc.). Chaque valeur garde sa source et sa date, et ne remplace jamais un choix du propriétaire. Un scan part d'une commande, d'un bouton ou d'un suivi activé ; ouvrir une page n'envoie rien. Aucun mot de passe n'est essayé. Le scan de ports est désactivé par défaut, limité aux appareils listés, avec limitation de débit.
 3. Aucun test ne doit émettre de paquets réels : tout accès réseau passe par des interfaces remplaçables (scapy, sous-processus nmap, ping).
-4. Le dashboard et l'API écoutent sur `127.0.0.1` par défaut. Toute exposition sur le LAN exige un jeton d'authentification configuré.
+4. Le dashboard est une application locale : il écoute sur `127.0.0.1` et s'ouvre sans connexion, modifications comprises (décision du propriétaire, 30 décembre 2026). Toute exposition sur le LAN exige un jeton d'authentification configuré.
 5. Droits minimaux : documenter précisément ce qui exige root/admin (envoi ARP brut) et isoler ce code dans un module dédié. Le reste tourne sans privilèges.
 
 ### 2.2 Secrets et Git
@@ -161,8 +165,8 @@ Si la CI est rouge, on ne fusionne pas. On ne désactive jamais un test pour fai
 | Jalon | Contenu | Critères d'acceptation |
 |---|---|---|
 | **M0** Fondations | Dépôt structuré, `pyproject.toml`, `.gitignore`, `.env.example`, CI, `docs/ARCHITECTURE.md` | CI verte sur une PR vide de logique ; aucun secret ; architecture relue par le propriétaire |
-| **M1** Données et config | Schéma SQLite + repository, config validée (dont `allowed_subnets`), CLI `nettracker --help` | Tests de la couche données ; config invalide refusée avec un message clair |
-| **M2** Découverte | ARP + repli nmap, fabricant OUI, nom d'hôte (DNS inverse / mDNS), liste blanche `known_devices`, garde-fou de sous-réseau | Refus de scanner hors périmètre (testé) ; découverte simulée cohérente ; échec propre sans droits |
+| **M1** Données et config | Schéma SQLite + repository, config validée (`allowed_subnets` facultatif), CLI `nettracker --help` | Tests de la couche données ; config invalide refusée avec un message clair |
+| **M2** Découverte | Détection automatique du réseau, identification sans accès au routeur, ARP + repli nmap, fabricant OUI, nom d'hôte (DNS inverse / mDNS), liste blanche `known_devices`, garde-fou de sous-réseau | Réseau détecté sans configuration ; refus des adresses publiques et des VPN (testé) ; découverte simulée cohérente ; échec propre sans droits |
 | **M3** Suivi | Ping périodique (latence, perte), historique en ligne / hors ligne, détection des transitions, rétention configurable | Transitions correctes sur scénarios simulés ; pas de fuite mémoire sur exécution longue |
 | **M4** Alertes | Règles (appareil inconnu, hors ligne depuis X min, latence anormale), anti-spam, notifiers Discord / Telegram / e-mail, mode `dry-run` | `dry-run` n'envoie rien ; dédoublonnage testé ; aucun secret dans les logs |
 | **M5** API + dashboard | Liste et détail des appareils, graphiques latence / uptime, événements, action « marquer comme connu », jeton si exposé sur le LAN | Écoute sur `127.0.0.1` par défaut ; accès refusé sans jeton si exposé |
@@ -243,8 +247,8 @@ Tu peux notamment :
 - relire docs/SECURITY.md et corriger ou signaler les manques.
 Règles inchangées : jamais de push direct sur main ni de force-push sur
 une branche partagée ; aucun secret ; aucun paquet réseau réel dans les
-tests ; garde-fous allowed_subnets et activation explicite des sondes
-préservés ; fusion en squash uniquement après CI verte.
+tests ; règles réseau de la section 2.1 respectées ;
+fusion en squash uniquement après CI verte.
 Sépare les résultats réellement vérifiés (tests locaux, CI) de ce qui
 n'a pas été testé sur matériel réel. Source les affirmations de recherche.
 Cette autorisation n'accorde aucun accès supplémentaire aux systèmes et

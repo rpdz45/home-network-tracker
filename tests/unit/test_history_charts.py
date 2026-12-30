@@ -228,12 +228,12 @@ class TimeSeriesTests(unittest.TestCase):
         self.assertNotIn("<script>", text)
         self.assertIn("&lt;b&gt;fixture&lt;/b&gt;", text)
 
-    def test_detail_preserves_edit_fields_and_readonly_notice(self) -> None:
+    def test_detail_shows_edit_fields_only_when_editable(self) -> None:
         text = self.render_device(can_edit=True)
         self.assertIn('name="csrf" value="fixture-csrf"', text)
         self.assertIn('action="/devices/1/edit"', text)
         self.assertIn('name="mark_known" value="yes"', text)
-        self.assertIn("Configurez un jeton API", self.render_device())
+        self.assertNotIn('name="csrf"', self.render_device())
 
     def test_events_display_local_dates_and_keep_diagnostic_codes(self) -> None:
         text = self.env.get_template("events.html").render(

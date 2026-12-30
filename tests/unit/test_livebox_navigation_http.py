@@ -39,7 +39,7 @@ def test_livebox_navigation_after_login_and_logout(tmp_path: Path, enabled: bool
         {
             "allowed_subnets": ["192.168.1.0/24"],
             "database_path": str(path),
-            "api": {"token": CREDENTIAL},
+            "api": {"token": CREDENTIAL, "require_login": True},
         }
     )
     app = create_app(settings, livebox_guard=guard, livebox_control_enabled=enabled)
@@ -94,7 +94,7 @@ def test_unconfigured_dashboard_has_no_livebox_link(tmp_path: Path) -> None:
     settings = Settings.model_validate(
         {"allowed_subnets": ["192.168.1.0/24"], "database_path": str(path)}
     )
-    with TestClient(create_app(settings)) as client:
+    with TestClient(create_app(settings), base_url="http://127.0.0.1") as client:
         page = client.get("/routers")
         assert page.status_code == 200
         assert f'href="{PREFIX}"' not in page.text

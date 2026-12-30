@@ -42,7 +42,6 @@
 <dl class="kv">
 <dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture Fing désactivée par défaut.{% endif %}</dd>
 <dt>Clé API</dt><dd>{% if has_key %}Présente côté serveur{% else %}Clé API Fing locale absente ou invalide côté serveur.{% endif %}</dd>
-{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton de connexion au dashboard pour cette lecture.</dd>{% endif %}
 </dl>
 {% if can_read %}
 <form class="form" method="post" action="/identification/fing/read">

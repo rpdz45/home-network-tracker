@@ -26,7 +26,6 @@
 <div class="sec-b"><dl class="kv">
 <dt>Lecture</dt><dd>{% if enabled %}Activée côté serveur{% else %}Lecture désactivée par défaut{% endif %}</dd>
 <dt>Cible</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Adresse cible absente ou invalide.{% endif %}</dd>
-{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton du dashboard.</dd>{% endif %}
 {% if not has_model %}<dt>Modèle attendu</dt><dd>Modèle API exact attendu absent ou invalide côté serveur.</dd>{% endif %}
 </dl></div>
 </section>

@@ -16,7 +16,7 @@ Ces trois nouvelles variables sont lues dans l'environnement du processus à la
 création de l'application, pas dans `config.toml` ni automatiquement dans `.env`.
 Redémarrer le serveur après un changement. Seule la valeur exacte `true`
 active les deux indicateurs ; leur absence ou toute autre valeur les désactive.
-Le jeton de connexion au dashboard suit le chargement existant du projet.
+Aucun jeton de connexion au dashboard n'est requis en local.
 
 Exemple PowerShell avant de lancer le serveur avec la commande habituelle :
 
@@ -46,12 +46,10 @@ les échanges ne sont alors pas chiffrés. Aucun mot de passe box n'est envoyé.
 
 ## Déclenchement et protections
 
-1. Configurer un jeton du dashboard selon les instructions existantes, même
-   pour une écoute locale. Ne jamais transmettre ce jeton dans le chat.
-2. Ouvrir « Routeurs » et vérifier la cible configurée côté serveur.
-3. Cocher la confirmation puis cliquer sur « Lancer le diagnostic Bbox ».
+1. Ouvrir « Routeurs » et vérifier la cible configurée côté serveur.
+2. Cocher la confirmation puis cliquer sur « Lancer le diagnostic Bbox ».
 
-La route POST réutilise l'authentification du dashboard, vérifie l'origine,
+La route POST réutilise le contrôle d'accès du dashboard, vérifie l'origine,
 le marqueur de requête intersite, un jeton CSRF et la confirmation. Le formulaire
 est limité à 2048 octets et deux champs ; aucune cible ne peut y être ajoutée.
 Un seul diagnostic à la fois et un intervalle minimal de 10 secondes entre

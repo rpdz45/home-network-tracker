@@ -22,7 +22,16 @@ from nettracker.config import Settings
 from nettracker.db import Repository, connect
 from nettracker.db.device_edits import DEVICE_TYPES, mark_known, update_identity
 from nettracker.db.health import CollectorHealth, collector_health
+from nettracker.db.network_identity import (
+    current_observations,
+    describe,
+    identity_summaries,
+    local_roles,
+)
+from nettracker.discovery.autoscan import Probes
+from nettracker.discovery.network import detect_network
 from nettracker.errors import NetTrackerError
+from nettracker.monitor.follow import NetworkFollower
 from nettracker.routers.control_guards import ControlGuards
 from nettracker.web import queries
 from nettracker.web.assets import SECURITY_HEADERS as SECURITY_HEADERS
@@ -30,8 +39,10 @@ from nettracker.web.assets import headers_for, install_static_files
 from nettracker.web.browser_auth import COOKIE_NAME as COOKIE_NAME
 from nettracker.web.browser_auth import install_browser_auth
 from nettracker.web.formatting import paris_datetime
+from nettracker.web.identity_view import identity_rows
 from nettracker.web.livebox_confirmations import install_livebox_confirmation_routes
 from nettracker.web.router_dashboard import install_router_dashboard
+from nettracker.web.scan_dashboard import Detector, install_scan
 from nettracker.web.sessions import SessionStore
 from nettracker.web.timeseries import load_series, load_strips
 
@@ -54,7 +65,7 @@ ERROR_TITLES = {
 
 def _expected_credential(settings: Settings) -> str | None:
     configured = settings.api.token
-    if configured is None:
+    if configured is None or not settings.api.login_required:
         return None
     return configured.get_secret_value() or None
 
@@ -113,6 +124,9 @@ def create_app(
     clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     livebox_guard: ControlGuards[Result] | None = None,
     livebox_control_enabled: bool = False,
+    network_detector: Detector = detect_network,
+    scan_probes: Probes | None = None,
+    follower: NetworkFollower | None = None,
 ) -> FastAPI:
     """Build the dashboard; Livebox control needs explicit server-side injection.
 
@@ -125,7 +139,7 @@ def create_app(
     if type(livebox_control_enabled) is not bool:
         raise ValueError("livebox_control_enabled must be a bool")
     if livebox_control_enabled and (expected is None or livebox_guard is None):
-        raise ValueError("Livebox control requires a credential and a server-owned guard")
+        raise ValueError("Livebox control requires a login and a server-owned guard")
     csrf_key = secrets.token_bytes(32)
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["paris_datetime"] = paris_datetime
@@ -191,14 +205,20 @@ def create_app(
             now = clock()
             health = collector_health(conn, now, threshold)
             strips = load_strips(conn, now, queries.DEVICE_LIMIT)
+            summaries = identity_summaries(conn)
+            roles = local_roles(conn)
         label, css = _health_view(health)
         context = {
             "devices": devices,
             "strips": strips,
+            "summaries": summaries,
+            "roles": roles,
+            "declared": {key: describe(value) for key, value in summaries.items()},
             "health": health,
             "health_label": label,
             "health_class": css,
             "monitoring_enabled": settings.monitor.enabled,
+            "follow": None if follower is None else follower.state,
         }
         return templates.TemplateResponse(request, "devices.html", context)
 
@@ -210,12 +230,16 @@ def create_app(
             device = queries.get_device(conn, device_id)
             if device is None:
                 raise HTTPException(status_code=404, detail="Appareil introuvable")
+            observations = current_observations(conn, device_id)
             context = {
                 "device": device,
+                "identity": identity_summaries(conn, device_id).get(device_id, {}),
+                "identity_rows": identity_rows(observations),
+                "identity_at": max((row["retrieved_at"] for row in observations), default=""),
                 "sightings": queries.device_sightings(conn, device_id),
                 "events": queries.device_events(conn, device_id),
-                "can_edit": expected is not None and device["merged_into"] is None,
-                "csrf": csrf_for(device_id) if expected is not None else "",
+                "can_edit": device["merged_into"] is None,
+                "csrf": csrf_for(device_id),
                 "device_types": sorted(DEVICE_TYPES),
                 "series": load_series(conn, device_id, clock(), window),
             }
@@ -223,10 +247,6 @@ def create_app(
 
     @protected.post("/devices/{device_id}/edit")
     async def edit_device(request: Request, device_id: int) -> Response:
-        if expected is None:
-            raise HTTPException(
-                status_code=403, detail="Configurer un jeton pour modifier un appareil"
-            )
         origin = request.headers.get("origin")
         if origin is not None and origin != str(request.base_url).rstrip("/"):
             raise HTTPException(status_code=403, detail="Origine refusée")
@@ -260,6 +280,14 @@ def create_app(
             events = queries.recent_events(conn)
         return templates.TemplateResponse(request, "events.html", {"events": events})
 
+    install_scan(
+        protected,
+        settings,
+        templates,
+        detect=network_detector,
+        probes=scan_probes,
+        follower=follower,
+    )
     install_router_dashboard(protected, settings, templates)
     app.include_router(protected)
     return app

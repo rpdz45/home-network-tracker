@@ -1,0 +1,16 @@
+{% set rows = identity_rows|default([]) %}
+<section class="sec" aria-labelledby="network-identity-title" data-panel>
+<div class="sec-h"><h2 id="network-identity-title">Ce que l'appareil annonce</h2>
+<p>{% if rows %}Relevé le {{ identity_at|paris_datetime }}. {% endif %}Déclarations non vérifiées, qui ne remplacent pas votre nom ni votre type.</p></div>
+<div class="sec-b">
+{% if rows %}
+<dl class="kv">
+{% for row in rows %}
+<dt>{{ row.label }}</dt><dd>{% for entry in row.entries %}<span class="line">{{ device_types_fr.get(entry.value, entry.value) if row.field == 'device_type' else entry.value }} <span class="note">selon {{ entry.origin }}{% if entry.retrieved_at[:16] != identity_at[:16] %}, le {{ entry.retrieved_at|paris_datetime }}{% endif %}</span></span>{% endfor %}</dd>
+{% endfor %}
+</dl>
+{% else %}
+<p>Rien d'enregistré pour son adresse actuelle. <a href="/scan">Scanner le réseau</a> pour l'interroger.</p>
+{% endif %}
+</div>
+</section>

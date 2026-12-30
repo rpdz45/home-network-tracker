@@ -16,7 +16,8 @@ desactive tant que les prerequis du raccordement reel ne sont pas valides.
 
 create_app partage un SessionStore entre install_browser_auth et les routes.
 create_app(settings) ne les installe pas. Fournir un guard seul ne les active
-pas : livebox_control_enabled=True et un jeton configure sont aussi requis.
+pas : livebox_control_enabled=True, un jeton configure et api.require_login=true
+(ou une adresse hors loopback) sont aussi requis.
 L'indicateur doit etre strictement booleen ; une activation sans jeton ou sans
 guard leve ValueError. Aucun parametre CLI/TOML d'activation n'est ajoute ici.
 

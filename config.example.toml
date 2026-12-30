@@ -1,10 +1,12 @@
 # Copy to config.toml and adapt. config.toml is ignored by Git.
 # Secrets (API token, webhooks...) never go here: use .env (see .env.example).
 
-# Only these private ranges (RFC 1918) may be scanned. Prefix /16 or longer.
-allowed_subnets = ["192.168.1.0/24"]
+# The attached private network is detected automatically: nothing to fill in here.
+# Uncomment only to impose other private ranges (RFC 1918, prefix /16 or longer) on
+# ping monitoring, raw ARP, nmap and router tools. `discover` always follows the attached network.
+# allowed_subnets = ["192.168.1.0/24"]
 
-# Optional trusted MACs; applies only to observed devices inside allowed_subnets.
+# Optional trusted MACs; applies only to observed devices on the monitored network.
 # Example (invented): known_devices = ["00:11:22:33:44:55"]
 # Removing an entry does not revoke a persisted known status; MACs can be spoofed.
 known_devices = []
@@ -26,7 +28,12 @@ nmap_fallback = false
 nmap_timeout_seconds = 30
 
 [monitor]
-# Active ICMP requires this AND --enable-monitoring; no periodic runner yet.
+# While the dashboard runs, ping the devices of the last scanned network and no other.
+# It can also be paused from the network page.
+follow_network = true
+# Seconds between two rounds of measurements (60 to 3600).
+interval_seconds = 300
+# Separate monitoring commands only: they require this AND --enable-monitoring.
 enabled = false
 packets = 3
 # Per attempt; process hard deadline adds 0.5 seconds for cleanup.
@@ -71,6 +78,9 @@ latency_high_ms = 200
 timeout_seconds = 5.0
 
 [api]
-# Keep loopback unless you set NETTRACKER_API_TOKEN in .env.
+# On 127.0.0.1 the dashboard opens without a login, for this computer only.
+# Any other address requires NETTRACKER_API_TOKEN in .env and a login.
 host = "127.0.0.1"
 port = 8080
+# Set to true behind a reverse proxy: other machines then reach the loopback address.
+require_login = false

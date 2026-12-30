@@ -22,7 +22,6 @@
 <dl class="kv">
 <dt>Diagnostic</dt><dd>{% if enabled %}Activé côté serveur{% else %}Diagnostic désactivé par défaut{% endif %}</dd>
 <dt>Cible</dt><dd>{% if address %}<code>{{ address }}</code>{% else %}Adresse Bbox non configurée ou invalide côté serveur.{% endif %}</dd>
-{% if not has_token %}<dt>Connexion</dt><dd>Configurer un jeton de connexion au dashboard pour autoriser le diagnostic.</dd>{% endif %}
 {% if allow_http %}<dt>Transport</dt><dd class="warn">HTTP local autorisé côté serveur : échanges non chiffrés.</dd>{% endif %}
 </dl>
 {% if can_run %}

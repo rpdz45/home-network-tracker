@@ -20,9 +20,12 @@ _DEVICES_SQL = (
     "i.retrieved_at AS fing_retrieved_at, "
     "(SELECT s.ip FROM sightings s WHERE s.device_id = d.id AND s.source = 'discovery' "
     "ORDER BY s.seen_at DESC, s.id DESC LIMIT 1) AS ip, "
-    "(SELECT m.online FROM monitor_state m WHERE m.device_id = d.id) AS ping_online "
+    "m.online AS ping_online, m.checked_at AS ping_at, "
+    "(SELECT p.latency_ms FROM sightings p WHERE p.device_id = d.id AND p.source = 'ping' "
+    "AND p.seen_at = m.checked_at LIMIT 1) AS ping_ms "
     "FROM devices d LEFT JOIN device_identifications i "
     "ON i.device_id = d.id AND i.source = 'fing_local_api' AND i.matched_mac = d.mac "
+    "LEFT JOIN monitor_state m ON m.device_id = d.id "
     "WHERE d.merged_into IS NULL ORDER BY d.last_seen DESC, d.id DESC LIMIT ?"
 )
 _DEVICE_SQL = (

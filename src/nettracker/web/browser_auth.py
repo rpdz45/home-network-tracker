@@ -4,12 +4,13 @@ import hmac
 import secrets
 from collections.abc import Callable
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 
+from nettracker.config import is_loopback
 from nettracker.web.sessions import SessionCapacityError, SessionStore
 
 COOKIE_NAME = "nettracker_session"
@@ -54,6 +55,15 @@ async def _form(request: Request, fields: set[str]) -> dict[str, str]:
     return {key: items[0] for key, items in values.items()}
 
 
+def _local_host(request: Request) -> bool:
+    """Refuse other host names: a hostile domain can be pointed at 127.0.0.1 (DNS rebinding)."""
+    try:
+        host = urlsplit("//" + request.headers.get("host", "")).hostname
+    except ValueError:
+        return False
+    return host is not None and is_loopback(host)
+
+
 def install_browser_auth(
     app: FastAPI,
     credential: str | None,
@@ -63,12 +73,15 @@ def install_browser_auth(
 ) -> Callable[[Request], None]:
     """Install once, instead of legacy login routes; return the auth dependency.
 
-    No dashboard imports this yet. Use one process. HTTPS termination and trusted
+    Without a credential there is no login: the server listens on this computer only, the
+    Host header must name it, and forms stay bound to a secret of this process.
+    Use one process. HTTPS termination and trusted
     forwarded headers are deployment responsibilities. Bearer does not create a
     browser session. The supplied store must use the default eight-hour TTL.
     """
     store = sessions if sessions is not None else SessionStore()
     key = secrets.token_bytes(32)
+    local_session = secrets.token_urlsafe(32)
     pages = templates or Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
     def signature(purpose: str, value: str) -> str:
@@ -110,6 +123,10 @@ def install_browser_auth(
 
     def require_auth(request: Request) -> None:
         if not credential:
+            if not _local_host(request):
+                raise HTTPException(400, "Adresse refusée : utilisez http://127.0.0.1")
+            request.state.browser_session_id = local_session
+            request.state.local_access = True
             return
         header = request.headers.get("authorization")
         if header is None:
